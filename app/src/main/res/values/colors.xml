@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="keyboard_bg">#FFF5F6F8</color>
-    <color name="key_bg">#FFFFFFFF</color>
-    <color name="key_bg_special">#FFE4E7EC</color>
-    <color name="key_text">#FF1D2129</color>
-    <color name="primary">#FF1877F2</color><color name="key_special_text">#FFFFFFFF</color>
+    <color name="keyboard_bg">#FF1E1E1E</color>
+    <color name="key_bg">#FF2C2C2E</color>
+    <color name="key_bg_special">#FF3A3A3C</color>
+    <color name="key_text">#FFFFFFFF</color>
+    <color name="primary">#FF1877F2</color>
+    <color name="key_special_text">#FFFFFFFF</color>
 </resources>
