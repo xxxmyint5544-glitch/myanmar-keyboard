@@ -4,5 +4,5 @@
     <color name="key_bg">#FFFFFFFF</color>
     <color name="key_bg_special">#FFE4E7EC</color>
     <color name="key_text">#FF1D2129</color>
-    <color name="primary">#FF1877F2</color>
+    <color name="primary">#FF1877F2</color><color name="key_special_text">#FFFFFFFF</color>
 </resources>
