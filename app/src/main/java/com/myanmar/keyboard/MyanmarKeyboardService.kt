@@ -109,7 +109,10 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun translateKey() = KeyModel("🌐", action = KeyAction.TRANSLATE)
 
     private fun bottomRow(): List<KeyModel> {
-        val numKey = KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.5f)
+        val numKey = if (mode == Mode.LETTERS)
+            KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.5f)
+        else
+            KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 1.5f)
         val keys = mutableListOf(numKey, micKey())
         if (mode == Mode.LETTERS) {
             keys.add(langKey())
