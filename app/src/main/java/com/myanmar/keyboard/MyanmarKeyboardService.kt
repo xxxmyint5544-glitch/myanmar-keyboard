@@ -74,6 +74,9 @@ class MyanmarKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, bottomPad)
         }
 
+        // အပေါ်ဆုံး လုပ်ဆောင်ချက်တန်း (Top Toolbar)
+        container.addView(buildRow(topToolbarRow(), customHeightDp = 40, customTextSize = 13f))
+
         when (mode) {
             Mode.LETTERS -> {
                 val topRow = when {
@@ -135,6 +138,32 @@ class MyanmarKeyboardService : InputMethodService() {
         return container
     }
 
+    // အပေါ်တန်း ခလုတ်များ (ကီးဘုတ်ပြောင်း၊ အသံ၊ ဘာသာပြန်၊ Emoji)
+    private fun topToolbarRow(): List<KeyModel> {
+        if (isListening) {
+            return listOf(
+                KeyModel("⏹ အသံရပ်မည်", action = KeyAction.VOICE, flexWeight = 1.5f),
+                KeyModel("➤ ပို့မည်", action = KeyAction.SEND, flexWeight = 1.5f)
+            )
+        }
+        val translateLabel = when (translateTarget) {
+            "th" -> "🌍 ထိုင်းပြန်"
+            "en" -> "🌍 Engပြန်"
+            else -> "🌍 မြန်မာပြန်"
+        }
+        val voiceLabel = when (voiceLanguage) {
+            "my-MM" -> "🎙️ မြန်မာ"
+            "en-US" -> "🎙️ Eng"
+            else -> "🎙️ ထိုင်း"
+        }
+        return listOf(
+            KeyModel("🌐 ကီးဘုတ်", action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.1f),
+            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.1f),
+            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.2f),
+            KeyModel("😊 Emoji", action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 1.0f)
+        )
+    }
+
     private fun shiftRow(row: List<KeyModel>): List<KeyModel> {
         val shiftLabel = if (isShift) "⬆" else "⇧"
         val shiftKey = KeyModel(shiftLabel, action = KeyAction.SHIFT, flexWeight = 1.5f)
@@ -154,76 +183,36 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun langKey() = KeyModel(
         label = if (isEnglish) "မြန်" else "EN",
-        action = KeyAction.SWITCH_LANGUAGE
+        action = KeyAction.SWITCH_LANGUAGE,
+        flexWeight = 1.3f
     )
 
-    private fun emojiKey() = KeyModel(
-        label = "😊",
-        action = KeyAction.SWITCH_TO_EMOJI
-    )
-
-    private fun micKey() = KeyModel(
-        label = if (isListening) "🔴" else "🎙️",
-        action = KeyAction.VOICE
-    )
-
-    private fun translateKey(): KeyModel {
-        val badge = when (translateTarget) {
-            "th" -> "🌍TH"
-            "en" -> "🌍EN"
-            else -> "🌍MY"
-        }
-        return KeyModel(label = badge, action = KeyAction.TRANSLATE)
-    }
-
-    private fun switchKeyboardKey() = KeyModel(
-        label = "🌐",
-        action = KeyAction.SWITCH_KEYBOARD
-    )
-
-    private fun stopKey() = KeyModel(
-        label = "⏹ ရပ်မည်",
-        action = KeyAction.VOICE,
-        flexWeight = 2.5f
-    )
-
-    private fun sendKey() = KeyModel(
-        label = "➤ ပို့မည်",
-        action = KeyAction.SEND,
-        flexWeight = 2.5f
-    )
-
+    // အောက်ဆုံးတန်း ခလုတ်များ (ရှင်းလင်းပြီး Space အကျယ်ကြီး ဖြစ်သွားပါပြီ)
     private fun bottomRow(): List<KeyModel> {
-        if (isListening) {
-            return listOf(
-                stopKey(),
-                KeyModel(" ", output = " ", action = KeyAction.SPACE, flexWeight = 2f),
-                sendKey()
-            )
-        }
-
         val numKey = if (mode == Mode.LETTERS)
-            KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.5f)
+            KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.4f)
         else
-            KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 1.5f)
+            KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 1.4f)
 
-        val keys = mutableListOf(numKey, switchKeyboardKey(), micKey())
+        val keys = mutableListOf(numKey)
         if (mode == Mode.LETTERS) {
             keys.add(langKey())
-            keys.add(emojiKey())
-            keys.add(translateKey())
         }
-        keys.add(KeyModel(",", output = ",", flexWeight = 0.8f))
-        keys.add(KeyModel(" ", output = " ", action = KeyAction.SPACE, flexWeight = 4f))
-        keys.add(KeyModel(".", output = ".", flexWeight = 0.8f))
+        keys.add(KeyModel(",", output = ",", flexWeight = 0.9f))
+        keys.add(KeyModel("Space", output = " ", action = KeyAction.SPACE, flexWeight = 4.5f))
+        keys.add(KeyModel(".", output = ".", flexWeight = 0.9f))
         keys.add(KeyModel("⏎", action = KeyAction.ENTER, flexWeight = 1.5f))
         return keys
     }
 
-    private fun buildRow(keys: List<KeyModel>): LinearLayout {
+    private fun buildRow(
+        keys: List<KeyModel>,
+        customHeightDp: Int = 46,
+        customTextSize: Float? = null
+    ): LinearLayout {
         val density = resources.displayMetrics.density
         val rowPaddingPx = (4 * density).toInt()
-        val keyHeightPx = (48 * density).toInt()
+        val keyHeightPx = (customHeightDp * density).toInt()
         val marginPx = (2 * density).toInt()
 
         val row = LinearLayout(this).apply {
@@ -235,8 +224,10 @@ class MyanmarKeyboardService : InputMethodService() {
             val isSpecial = key.action != KeyAction.NONE
             val btn = Button(this).apply {
                 text = key.label
-                textSize = if (key.label.length == 1 && key.action == KeyAction.NONE) 20f else 15f
+                textSize = customTextSize
+                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) 19f else 14f
                 isAllCaps = false
+                setPadding(2, 0, 2, 0)
                 setBackgroundResource(
                     if (isSpecial) R.drawable.key_bg_special_selector else R.drawable.key_bg_selector
                 )
@@ -314,7 +305,6 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
-        // 1. သဝေထိုး (ေ) နှိပ်ရင် ရှေ့က ဗျည်းနောက်မှာ [ဗျည်း + ေ] ဖြစ်အောင် ထည့်မယ်
         if (rawChar == "ေ") {
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
             if (prev1.matches(CONSONANT_REGEX)) {
@@ -324,12 +314,10 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
 
-        // 2. ဗျည်းတွဲ (ျ၊ ြ၊ ွ၊ ှ) နှိပ်ရင် သရရှေ့ မရောက်စေဘဲ ဗျည်း/ဗျည်းတွဲနောက် မှန်ကန်တဲ့အစီအစဉ်နဲ့ ထားမယ်
         if (rawChar.matches(MEDIAL_REGEX)) {
             val recent = ic.getTextBeforeCursor(6, 0)?.toString() ?: ""
             if (recent.isNotEmpty()) {
                 val trailingVowels = VOWEL_REGEX.findAll(recent).lastOrNull()
-                // သရပါပြီးသားနောက်မှာ ဗျည်းတွဲထပ်ရိုက်ရင် သရရှေ့မှာ ဗျည်းတွဲထည့်ပေးမယ်
                 if (trailingVowels != null && trailingVowels.range.last == recent.length - 1) {
                     val vowelStr = trailingVowels.value
                     ic.deleteSurroundingText(vowelStr.length, 0)
@@ -339,7 +327,6 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
 
-        // 3. အသတ် (်) သို့မဟုတ် ဝစ္စပေါက် (း) နှိပ်ရင် ပုံမှန်အတိုင်း နောက်ဆုံးမှာ ထည့်မယ်
         ic.commitText(rawChar, 1)
     }
 
@@ -373,7 +360,7 @@ class MyanmarKeyboardService : InputMethodService() {
             }
 
             KeyAction.SWITCH_TO_EMOJI -> {
-                mode = Mode.EMOJI
+                mode = if (mode == Mode.EMOJI) Mode.LETTERS else Mode.EMOJI
                 refresh()
             }
 
@@ -506,7 +493,6 @@ class MyanmarKeyboardService : InputMethodService() {
                     return result
                 }
             } catch (_: Exception) {
-                // try next endpoint
             } finally {
                 conn?.disconnect()
             }
@@ -549,6 +535,7 @@ class MyanmarKeyboardService : InputMethodService() {
             else -> "ထိုင်းအသံ"
         }
         Toast.makeText(this, "အသံရိုက်ရန် ဘာသာစကား: $label", Toast.LENGTH_SHORT).show()
+        refresh()
         if (isListening) {
             stopVoiceListening()
             startVoiceListening()
