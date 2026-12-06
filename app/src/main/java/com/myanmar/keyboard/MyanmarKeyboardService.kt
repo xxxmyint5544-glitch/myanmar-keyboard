@@ -1,17 +1,19 @@
 package com.myanmar.keyboard
 
 import android.content.Context
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
-import android.view.inputmethod.InputMethodManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -26,6 +28,10 @@ class MyanmarKeyboardService : InputMethodService() {
         var instance: MyanmarKeyboardService? = null
         var voiceLanguage = "my-MM"
         var translateTarget = "th"
+
+        private val CONSONANT_REGEX = Regex("[က-အ]")
+        private val MEDIAL_REGEX = Regex("[ျြွှ]")
+        private val VOWEL_REGEX = Regex("[ါာိီုူဲောော်ိုံ]")
     }
 
     enum class Mode { LETTERS, NUMBERS, SYMBOLS, EMOJI }
@@ -34,7 +40,18 @@ class MyanmarKeyboardService : InputMethodService() {
     private var isShift = false
     private var isEnglish = false
     private var isListening = false
+
     private var speechRecognizer: SpeechRecognizer? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var isDeletingHeld = false
+
+    private val repeatDeleteRunnable = object : Runnable {
+        override fun run() {
+            if (!isDeletingHeld) return
+            currentInputConnection?.deleteSurroundingText(1, 0)
+            mainHandler.postDelayed(this, 65)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -50,9 +67,12 @@ class MyanmarKeyboardService : InputMethodService() {
     }
 
     private fun buildKeyboard(): View {
-        val container = LinearLayout(this)
-        container.orientation = LinearLayout.VERTICAL
-        container.setBackgroundColor(resources.getColor(R.color.keyboard_bg, theme))
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(resources.getColor(R.color.keyboard_bg, theme))
+            val bottomPad = (6 * resources.displayMetrics.density).toInt()
+            setPadding(0, 0, 0, bottomPad)
+        }
 
         when (mode) {
             Mode.LETTERS -> {
@@ -61,38 +81,63 @@ class MyanmarKeyboardService : InputMethodService() {
                     isEnglish -> MyanmarLayout.englishNumbersRow1
                     else -> MyanmarLayout.numbersRow1
                 }
+                val row2 = when {
+                    isShift -> MyanmarLayout.lettersRow2Shift
+                    isEnglish -> MyanmarLayout.englishRow1
+                    else -> MyanmarLayout.lettersRow2
+                }
+                val row3 = when {
+                    isShift -> MyanmarLayout.lettersRow3Shift
+                    isEnglish -> MyanmarLayout.englishRow2
+                    else -> MyanmarLayout.lettersRow3
+                }
+                val row4 = when {
+                    isShift -> MyanmarLayout.lettersRow4Shift
+                    isEnglish -> MyanmarLayout.englishRow3
+                    else -> MyanmarLayout.lettersRow4
+                }
+
                 container.addView(buildRow(topRow))
-                container.addView(buildRow(caseRow(if (isShift) MyanmarLayout.lettersRow2Shift else if (isEnglish) MyanmarLayout.englishRow1 else MyanmarLayout.lettersRow2)))
-                container.addView(buildRow(caseRow(if (isShift) MyanmarLayout.lettersRow3Shift else if (isEnglish) MyanmarLayout.englishRow2 else MyanmarLayout.lettersRow3)))
-                container.addView(buildRow(shiftRow(if (isShift) MyanmarLayout.lettersRow4Shift else if (isEnglish) MyanmarLayout.englishRow3 else MyanmarLayout.lettersRow4)))
+                container.addView(buildRow(row2))
+                container.addView(buildRow(row3))
+                container.addView(buildRow(shiftRow(row4)))
                 container.addView(buildRow(bottomRow()))
             }
+
             Mode.NUMBERS -> {
                 container.addView(buildRow(MyanmarLayout.numbersRow1))
                 container.addView(buildRow(MyanmarLayout.numbersRow2))
                 container.addView(buildRow(symbolSwitchRow(toSymbols = true)))
                 container.addView(buildRow(bottomRow()))
             }
+
             Mode.SYMBOLS -> {
                 container.addView(buildRow(MyanmarLayout.symbolsRow1))
                 container.addView(buildRow(MyanmarLayout.symbolsRow2))
                 container.addView(buildRow(symbolSwitchRow(toSymbols = false)))
                 container.addView(buildRow(bottomRow()))
             }
+
             Mode.EMOJI -> {
                 container.addView(buildRow(MyanmarLayout.emojiRow1))
                 container.addView(buildRow(MyanmarLayout.emojiRow2))
                 container.addView(buildRow(MyanmarLayout.emojiRow3))
-                container.addView(buildRow(listOf(KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 2f), KeyModel("⌫", action = KeyAction.BACKSPACE))))
+                container.addView(
+                    buildRow(
+                        listOf(
+                            KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 2f),
+                            KeyModel("⌫", action = KeyAction.BACKSPACE, flexWeight = 1.5f)
+                        )
+                    )
+                )
             }
         }
         return container
     }
 
-    private fun caseRow(row: List<KeyModel>): List<KeyModel> = row
-
     private fun shiftRow(row: List<KeyModel>): List<KeyModel> {
-        val shiftKey = KeyModel(if (isShift) "⇧" else "⇧", action = KeyAction.SHIFT, flexWeight = 1.5f)
+        val shiftLabel = if (isShift) "⬆" else "⇧"
+        val shiftKey = KeyModel(shiftLabel, action = KeyAction.SHIFT, flexWeight = 1.5f)
         val backspaceKey = KeyModel("⌫", action = KeyAction.BACKSPACE, flexWeight = 1.5f)
         return listOf(shiftKey) + row + listOf(backspaceKey)
     }
@@ -107,13 +152,46 @@ class MyanmarKeyboardService : InputMethodService() {
         return listOf(switchKey) + middleRow + listOf(backspaceKey)
     }
 
-    private fun langKey() = KeyModel(if (isEnglish) "မြန်" else "EN", action = KeyAction.SWITCH_LANGUAGE)
-    private fun emojiKey() = KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI)
-    private fun micKey() = KeyModel(if (isListening) "🔴" else "🎙️", action = KeyAction.VOICE)
-    private fun translateKey() = KeyModel("🌍", action = KeyAction.TRANSLATE)
-    private fun switchKeyboardKey() = KeyModel("🌐", action = KeyAction.SWITCH_KEYBOARD)
-    private fun stopKey() = KeyModel("⏹ ရပ်မည်", action = KeyAction.VOICE, flexWeight = 2.5f)
-    private fun sendKey() = KeyModel("➤ ပို့မည်", action = KeyAction.SEND, flexWeight = 2.5f)
+    private fun langKey() = KeyModel(
+        label = if (isEnglish) "မြန်" else "EN",
+        action = KeyAction.SWITCH_LANGUAGE
+    )
+
+    private fun emojiKey() = KeyModel(
+        label = "😊",
+        action = KeyAction.SWITCH_TO_EMOJI
+    )
+
+    private fun micKey() = KeyModel(
+        label = if (isListening) "🔴" else "🎙️",
+        action = KeyAction.VOICE
+    )
+
+    private fun translateKey(): KeyModel {
+        val badge = when (translateTarget) {
+            "th" -> "🌍TH"
+            "en" -> "🌍EN"
+            else -> "🌍MY"
+        }
+        return KeyModel(label = badge, action = KeyAction.TRANSLATE)
+    }
+
+    private fun switchKeyboardKey() = KeyModel(
+        label = "🌐",
+        action = KeyAction.SWITCH_KEYBOARD
+    )
+
+    private fun stopKey() = KeyModel(
+        label = "⏹ ရပ်မည်",
+        action = KeyAction.VOICE,
+        flexWeight = 2.5f
+    )
+
+    private fun sendKey() = KeyModel(
+        label = "➤ ပို့မည်",
+        action = KeyAction.SEND,
+        flexWeight = 2.5f
+    )
 
     private fun bottomRow(): List<KeyModel> {
         if (isListening) {
@@ -123,56 +201,95 @@ class MyanmarKeyboardService : InputMethodService() {
                 sendKey()
             )
         }
+
         val numKey = if (mode == Mode.LETTERS)
             KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.5f)
         else
             KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 1.5f)
+
         val keys = mutableListOf(numKey, switchKeyboardKey(), micKey())
         if (mode == Mode.LETTERS) {
             keys.add(langKey())
             keys.add(emojiKey())
             keys.add(translateKey())
         }
-        keys.add(KeyModel(",", flexWeight = 0.8f))
+        keys.add(KeyModel(",", output = ",", flexWeight = 0.8f))
         keys.add(KeyModel(" ", output = " ", action = KeyAction.SPACE, flexWeight = 4f))
-        keys.add(KeyModel(".", flexWeight = 0.8f))
+        keys.add(KeyModel(".", output = ".", flexWeight = 0.8f))
         keys.add(KeyModel("⏎", action = KeyAction.ENTER, flexWeight = 1.5f))
         return keys
     }
 
     private fun buildRow(keys: List<KeyModel>): LinearLayout {
-        val row = LinearLayout(this)
-        row.orientation = LinearLayout.HORIZONTAL
-        val rowPaddingPx = (4 * resources.displayMetrics.density).toInt()
-        row.setPadding(rowPaddingPx, rowPaddingPx, rowPaddingPx, 0)
+        val density = resources.displayMetrics.density
+        val rowPaddingPx = (4 * density).toInt()
+        val keyHeightPx = (48 * density).toInt()
+        val marginPx = (2 * density).toInt()
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(rowPaddingPx, rowPaddingPx, rowPaddingPx, 0)
+        }
 
         for (key in keys) {
             val isSpecial = key.action != KeyAction.NONE
-            val btn = Button(this)
-            btn.text = key.label
-            btn.textSize = if (key.label.length > 1 && key.action == KeyAction.NONE) 20f else 18f
-            btn.isAllCaps = false
-            btn.setBackgroundResource(if (isSpecial) R.drawable.key_bg_special_selector else R.drawable.key_bg_selector)
-            btn.setTextColor(resources.getColor(if (isSpecial) R.color.key_special_text else R.color.key_text, theme))
+            val btn = Button(this).apply {
+                text = key.label
+                textSize = if (key.label.length == 1 && key.action == KeyAction.NONE) 20f else 15f
+                isAllCaps = false
+                setBackgroundResource(
+                    if (isSpecial) R.drawable.key_bg_special_selector else R.drawable.key_bg_selector
+                )
+                setTextColor(
+                    resources.getColor(
+                        if (isSpecial) R.color.key_special_text else R.color.key_text,
+                        theme
+                    )
+                )
+            }
 
-            val params = LinearLayout.LayoutParams(0, (48 * resources.displayMetrics.density).toInt(), key.flexWeight)
-            val marginPx = (2 * resources.displayMetrics.density).toInt()
-            params.setMargins(marginPx, marginPx, marginPx, marginPx)
+            val params = LinearLayout.LayoutParams(0, keyHeightPx, key.flexWeight).apply {
+                setMargins(marginPx, marginPx, marginPx, marginPx)
+            }
             btn.layoutParams = params
 
-            btn.setOnClickListener {
-                vibrate()
-                onKey(key)
+            if (key.action == KeyAction.BACKSPACE) {
+                btn.setOnTouchListener { _, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> {
+                            vibrate()
+                            currentInputConnection?.deleteSurroundingText(1, 0)
+                            isDeletingHeld = true
+                            mainHandler.removeCallbacks(repeatDeleteRunnable)
+                            mainHandler.postDelayed(repeatDeleteRunnable, 350)
+                            true
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            isDeletingHeld = false
+                            mainHandler.removeCallbacks(repeatDeleteRunnable)
+                            true
+                        }
+                        else -> false
+                    }
+                }
+            } else {
+                btn.setOnClickListener {
+                    vibrate()
+                    onKey(key)
+                }
             }
 
             if (key.action == KeyAction.VOICE) {
                 btn.setOnLongClickListener {
+                    vibrate()
                     cycleVoiceLanguage()
                     true
                 }
             }
+
             if (key.action == KeyAction.TRANSLATE) {
                 btn.setOnLongClickListener {
+                    vibrate()
                     cycleTranslateTarget()
                     true
                 }
@@ -186,50 +303,98 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun vibrate() {
         try {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            @Suppress("DEPRECATION")
             vibrator?.vibrate(15)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
         }
+    }
+
+    // ---------- Myanmar Unicode ordering rules ----------
+
+    private fun commitMyanmarChar(rawChar: String) {
+        val ic = currentInputConnection ?: return
+
+        // 1. သဝေထိုး (ေ) နှိပ်ရင် ရှေ့က ဗျည်းနောက်မှာ [ဗျည်း + ေ] ဖြစ်အောင် ထည့်မယ်
+        if (rawChar == "ေ") {
+            val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+            if (prev1.matches(CONSONANT_REGEX)) {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(prev1 + "ေ", 1)
+                return
+            }
+        }
+
+        // 2. ဗျည်းတွဲ (ျ၊ ြ၊ ွ၊ ှ) နှိပ်ရင် သရရှေ့ မရောက်စေဘဲ ဗျည်း/ဗျည်းတွဲနောက် မှန်ကန်တဲ့အစီအစဉ်နဲ့ ထားမယ်
+        if (rawChar.matches(MEDIAL_REGEX)) {
+            val recent = ic.getTextBeforeCursor(6, 0)?.toString() ?: ""
+            if (recent.isNotEmpty()) {
+                val trailingVowels = VOWEL_REGEX.findAll(recent).lastOrNull()
+                // သရပါပြီးသားနောက်မှာ ဗျည်းတွဲထပ်ရိုက်ရင် သရရှေ့မှာ ဗျည်းတွဲထည့်ပေးမယ်
+                if (trailingVowels != null && trailingVowels.range.last == recent.length - 1) {
+                    val vowelStr = trailingVowels.value
+                    ic.deleteSurroundingText(vowelStr.length, 0)
+                    ic.commitText(rawChar + vowelStr, 1)
+                    return
+                }
+            }
+        }
+
+        // 3. အသတ် (်) သို့မဟုတ် ဝစ္စပေါက် (း) နှိပ်ရင် ပုံမှန်အတိုင်း နောက်ဆုံးမှာ ထည့်မယ်
+        ic.commitText(rawChar, 1)
     }
 
     private fun onKey(key: KeyModel) {
         val ic = currentInputConnection ?: return
         when (key.action) {
             KeyAction.BACKSPACE -> ic.deleteSurroundingText(1, 0)
+
             KeyAction.SHIFT -> {
                 isShift = !isShift
                 refresh()
             }
+
             KeyAction.SPACE -> ic.commitText(" ", 1)
+
             KeyAction.ENTER -> ic.commitText("\n", 1)
+
             KeyAction.SWITCH_TO_NUMBERS -> {
                 mode = Mode.NUMBERS
                 refresh()
             }
+
             KeyAction.SWITCH_TO_SYMBOLS -> {
                 mode = Mode.SYMBOLS
                 refresh()
             }
+
             KeyAction.SWITCH_TO_LETTERS -> {
                 mode = Mode.LETTERS
                 refresh()
             }
+
             KeyAction.SWITCH_TO_EMOJI -> {
                 mode = Mode.EMOJI
                 refresh()
             }
+
             KeyAction.SWITCH_LANGUAGE -> {
                 isEnglish = !isEnglish
                 refresh()
             }
+
             KeyAction.VOICE -> toggleVoiceListening()
+
             KeyAction.TRANSLATE -> performTranslate()
+
             KeyAction.SWITCH_KEYBOARD -> {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showInputMethodPicker()
             }
+
             KeyAction.SEND -> {
                 val info = currentInputEditorInfo
-                val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_UNSPECIFIED
+                val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
+                    ?: EditorInfo.IME_ACTION_UNSPECIFIED
                 if (actionId != EditorInfo.IME_ACTION_NONE && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
                     ic.performEditorAction(actionId)
                 } else {
@@ -239,9 +404,17 @@ class MyanmarKeyboardService : InputMethodService() {
                     stopVoiceListening()
                 }
             }
+
             KeyAction.NONE -> {
-                val output = if (isShift && isEnglish) key.output.uppercase() else key.output
-                ic.commitText(output, 1)
+                val rawOut = key.output.ifEmpty { key.label }
+                val output = if (isShift && isEnglish) rawOut.uppercase() else rawOut
+
+                if (!isEnglish && mode == Mode.LETTERS && output.length == 1) {
+                    commitMyanmarChar(output)
+                } else {
+                    ic.commitText(output, 1)
+                }
+
                 if (isShift && !isEnglish) {
                     isShift = false
                     refresh()
@@ -264,6 +437,7 @@ class MyanmarKeyboardService : InputMethodService() {
             else -> "မြန်မာဘာသာ"
         }
         Toast.makeText(this, "ဘာသာပြန်ရည်မှန်းချက်: $label", Toast.LENGTH_SHORT).show()
+        refresh()
     }
 
     private fun performTranslate() {
@@ -284,19 +458,20 @@ class MyanmarKeyboardService : InputMethodService() {
 
         Thread {
             val translated = translateText(fullText, translateTarget)
-            Handler(Looper.getMainLooper()).post {
-                val liveIc = currentInputConnection
-                if (liveIc == null) {
-                    return@post
-                }
-                if (translated != null) {
+            mainHandler.post {
+                val liveIc = currentInputConnection ?: return@post
+                if (!translated.isNullOrBlank()) {
                     liveIc.beginBatchEdit()
                     liveIc.finishComposingText()
                     liveIc.deleteSurroundingText(beforeLen, afterLen)
                     liveIc.commitText(translated, 1)
                     liveIc.endBatchEdit()
                 } else {
-                    Toast.makeText(this, "ဘာသာပြန်မရပါ၊ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        this,
+                        "ဘာသာပြန်မရပါ၊ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }.start()
@@ -305,7 +480,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun translateText(text: String, targetLang: String): String? {
         val encoded = try {
             URLEncoder.encode(text, "UTF-8")
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return null
         }
 
@@ -315,23 +490,25 @@ class MyanmarKeyboardService : InputMethodService() {
         )
 
         for (urlStr in endpoints) {
+            var conn: HttpURLConnection? = null
             try {
                 val url = URL(urlStr)
-                val conn = url.openConnection() as HttpURLConnection
-                conn.requestMethod = "GET"
-                conn.connectTimeout = 8000
-                conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                }
 
                 val responseText = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-
                 val result = parseTranslateResponse(responseText)
                 if (!result.isNullOrBlank()) {
                     return result
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // try next endpoint
+            } finally {
+                conn?.disconnect()
             }
         }
         return null
@@ -347,12 +524,12 @@ class MyanmarKeyboardService : InputMethodService() {
                 sb.append(part.optString(0, ""))
             }
             sb.toString().trim()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             try {
                 val root = JSONArray(responseText)
-                val first = root.get(0)
-                if (first is String) first else null
-            } catch (e2: Exception) {
+                val first = root.optString(0, "")
+                first.ifBlank { null }
+            } catch (_: Exception) {
                 null
             }
         }
@@ -398,22 +575,29 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun stopVoiceListening() {
         isListening = false
+        mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.stopListening()
             speechRecognizer?.destroy()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
         }
         speechRecognizer = null
         refresh()
     }
 
     private fun launchRecognition() {
-        speechRecognizer?.destroy()
+        if (!isListening) return
+        try {
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        val intent = android.content.Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
-        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
 
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
@@ -425,11 +609,22 @@ class MyanmarKeyboardService : InputMethodService() {
             override fun onError(error: Int) {
                 if (!isListening) return
                 when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        launchRecognition()
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                        Toast.makeText(
+                            this@MyanmarKeyboardService,
+                            "မိုက်ခရိုဖုန်း ခွင့်ပြုချက် (Microphone permission) ပေးပါ",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        stopVoiceListening()
                     }
+
+                    SpeechRecognizer.ERROR_NO_MATCH,
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        mainHandler.postDelayed({ launchRecognition() }, 200)
+                    }
+
                     else -> {
-                        launchRecognition()
+                        mainHandler.postDelayed({ launchRecognition() }, 900)
                     }
                 }
             }
@@ -441,7 +636,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     currentInputConnection?.commitText("$text ", 1)
                 }
                 if (isListening) {
-                    launchRecognition()
+                    mainHandler.postDelayed({ launchRecognition() }, 200)
                 }
             }
 
@@ -451,14 +646,15 @@ class MyanmarKeyboardService : InputMethodService() {
 
         try {
             speechRecognizer?.startListening(intent)
-        } catch (e: Exception) {
-            isListening = false
-            refresh()
+        } catch (_: Exception) {
+            stopVoiceListening()
         }
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
+        isDeletingHeld = false
+        mainHandler.removeCallbacks(repeatDeleteRunnable)
         if (isListening) {
             stopVoiceListening()
         }
@@ -466,9 +662,11 @@ class MyanmarKeyboardService : InputMethodService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isDeletingHeld = false
+        mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.destroy()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
         }
         instance = null
     }
