@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Vibrator
+import android.view.inputmethod.InputMethodManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -109,7 +110,8 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun langKey() = KeyModel(if (isEnglish) "မြန်" else "EN", action = KeyAction.SWITCH_LANGUAGE)
     private fun emojiKey() = KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI)
     private fun micKey() = KeyModel(if (isListening) "🔴" else "🎙️", action = KeyAction.VOICE)
-    private fun translateKey() = KeyModel("🌐", action = KeyAction.TRANSLATE)
+    private fun translateKey() = KeyModel("🌍", action = KeyAction.TRANSLATE)
+    private fun switchKeyboardKey() = KeyModel("🌐", action = KeyAction.SWITCH_KEYBOARD)
     private fun stopKey() = KeyModel("⏹ ရပ်မည်", action = KeyAction.VOICE, flexWeight = 2.5f)
     private fun sendKey() = KeyModel("➤ ပို့မည်", action = KeyAction.SEND, flexWeight = 2.5f)
 
@@ -125,7 +127,7 @@ class MyanmarKeyboardService : InputMethodService() {
             KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.5f)
         else
             KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 1.5f)
-        val keys = mutableListOf(numKey, micKey())
+        val keys = mutableListOf(numKey, switchKeyboardKey(), micKey())
         if (mode == Mode.LETTERS) {
             keys.add(langKey())
             keys.add(emojiKey())
@@ -221,6 +223,10 @@ class MyanmarKeyboardService : InputMethodService() {
             }
             KeyAction.VOICE -> toggleVoiceListening()
             KeyAction.TRANSLATE -> performTranslate()
+            KeyAction.SWITCH_KEYBOARD -> {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showInputMethodPicker()
+            }
             KeyAction.SEND -> {
                 val info = currentInputEditorInfo
                 val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_UNSPECIFIED
