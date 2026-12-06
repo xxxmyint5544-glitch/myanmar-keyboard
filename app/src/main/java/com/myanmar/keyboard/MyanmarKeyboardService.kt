@@ -10,6 +10,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -60,8 +61,8 @@ class MyanmarKeyboardService : InputMethodService() {
                     else -> MyanmarLayout.numbersRow1
                 }
                 container.addView(buildRow(topRow))
-                container.addView(buildRow(if (isShift) MyanmarLayout.lettersRow2Shift else if (isEnglish) MyanmarLayout.englishRow1 else MyanmarLayout.lettersRow2))
-                container.addView(buildRow(if (isShift) MyanmarLayout.lettersRow3Shift else if (isEnglish) MyanmarLayout.englishRow2 else MyanmarLayout.lettersRow3))
+                container.addView(buildRow(caseRow(if (isShift) MyanmarLayout.lettersRow2Shift else if (isEnglish) MyanmarLayout.englishRow1 else MyanmarLayout.lettersRow2)))
+                container.addView(buildRow(caseRow(if (isShift) MyanmarLayout.lettersRow3Shift else if (isEnglish) MyanmarLayout.englishRow2 else MyanmarLayout.lettersRow3)))
                 container.addView(buildRow(shiftRow(if (isShift) MyanmarLayout.lettersRow4Shift else if (isEnglish) MyanmarLayout.englishRow3 else MyanmarLayout.lettersRow4)))
                 container.addView(buildRow(bottomRow()))
             }
@@ -87,8 +88,10 @@ class MyanmarKeyboardService : InputMethodService() {
         return container
     }
 
+    private fun caseRow(row: List<KeyModel>): List<KeyModel> = row
+
     private fun shiftRow(row: List<KeyModel>): List<KeyModel> {
-        val shiftKey = KeyModel("⇧", action = KeyAction.SHIFT, flexWeight = 1.5f)
+        val shiftKey = KeyModel(if (isShift) "⇧" else "⇧", action = KeyAction.SHIFT, flexWeight = 1.5f)
         val backspaceKey = KeyModel("⌫", action = KeyAction.BACKSPACE, flexWeight = 1.5f)
         return listOf(shiftKey) + row + listOf(backspaceKey)
     }
@@ -107,8 +110,17 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun emojiKey() = KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI)
     private fun micKey() = KeyModel(if (isListening) "🔴" else "🎙️", action = KeyAction.VOICE)
     private fun translateKey() = KeyModel("🌐", action = KeyAction.TRANSLATE)
+    private fun stopKey() = KeyModel("⏹ ရပ်မည်", action = KeyAction.VOICE, flexWeight = 2.5f)
+    private fun sendKey() = KeyModel("➤ ပို့မည်", action = KeyAction.SEND, flexWeight = 2.5f)
 
     private fun bottomRow(): List<KeyModel> {
+        if (isListening) {
+            return listOf(
+                stopKey(),
+                KeyModel(" ", output = " ", action = KeyAction.SPACE, flexWeight = 2f),
+                sendKey()
+            )
+        }
         val numKey = if (mode == Mode.LETTERS)
             KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.5f)
         else
@@ -209,6 +221,18 @@ class MyanmarKeyboardService : InputMethodService() {
             }
             KeyAction.VOICE -> toggleVoiceListening()
             KeyAction.TRANSLATE -> performTranslate()
+            KeyAction.SEND -> {
+                val info = currentInputEditorInfo
+                val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_UNSPECIFIED
+                if (actionId != EditorInfo.IME_ACTION_NONE && actionId != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                    ic.performEditorAction(actionId)
+                } else {
+                    ic.commitText("\n", 1)
+                }
+                if (isListening) {
+                    stopVoiceListening()
+                }
+            }
             KeyAction.NONE -> {
                 val output = if (isShift && isEnglish) key.output.uppercase() else key.output
                 ic.commitText(output, 1)
@@ -394,7 +418,14 @@ class MyanmarKeyboardService : InputMethodService() {
 
             override fun onError(error: Int) {
                 if (!isListening) return
-                launchRecognition()
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        launchRecognition()
+                    }
+                    else -> {
+                        launchRecognition()
+                    }
+                }
             }
 
             override fun onResults(results: Bundle?) {
