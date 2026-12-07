@@ -35,10 +35,11 @@ class MyanmarKeyboardService : InputMethodService() {
     }
 
     enum class Mode { LETTERS, NUMBERS, SYMBOLS, EMOJI }
+    enum class InputLang { MYANMAR, THAI, ENGLISH }
 
     private var mode = Mode.LETTERS
+    private var currentLang = InputLang.MYANMAR
     private var isShift = false
-    private var isEnglish = false
     private var isListening = false
 
     private var speechRecognizer: SpeechRecognizer? = null
@@ -79,32 +80,41 @@ class MyanmarKeyboardService : InputMethodService() {
 
         when (mode) {
             Mode.LETTERS -> {
-                val topRow = when {
-                    isShift -> MyanmarLayout.lettersRow1Shift
-                    isEnglish -> MyanmarLayout.englishNumbersRow1
-                    else -> MyanmarLayout.numbersRow1
-                }
-                val row2 = when {
-                    isShift -> MyanmarLayout.lettersRow2Shift
-                    isEnglish -> MyanmarLayout.englishRow1
-                    else -> MyanmarLayout.lettersRow2
-                }
-                val row3 = when {
-                    isShift -> MyanmarLayout.lettersRow3Shift
-                    isEnglish -> MyanmarLayout.englishRow2
-                    else -> MyanmarLayout.lettersRow3
-                }
-                val row4 = when {
-                    isShift -> MyanmarLayout.lettersRow4Shift
-                    isEnglish -> MyanmarLayout.englishRow3
-                    else -> MyanmarLayout.lettersRow4
-                }
+                when (currentLang) {
+                    InputLang.MYANMAR -> {
+                        val topRow = if (isShift) MyanmarLayout.lettersRow1Shift else MyanmarLayout.numbersRow1
+                        val row2 = if (isShift) MyanmarLayout.lettersRow2Shift else MyanmarLayout.lettersRow2
+                        val row3 = if (isShift) MyanmarLayout.lettersRow3Shift else MyanmarLayout.lettersRow3
+                        val row4 = if (isShift) MyanmarLayout.lettersRow4Shift else MyanmarLayout.lettersRow4
 
-                container.addView(buildRow(topRow))
-                container.addView(buildRow(row2))
-                container.addView(buildRow(row3))
-                container.addView(buildRow(shiftRow(row4)))
-                container.addView(buildRow(bottomRow()))
+                        container.addView(buildRow(topRow))
+                        container.addView(buildRow(row2))
+                        container.addView(buildRow(row3))
+                        container.addView(buildRow(shiftRow(row4)))
+                        container.addView(buildRow(bottomRow()))
+                    }
+
+                    InputLang.THAI -> {
+                        val topRow = if (isShift) MyanmarLayout.thaiRow1Shift else MyanmarLayout.thaiNumbersRow1
+                        val row2 = if (isShift) MyanmarLayout.thaiRow2Shift else MyanmarLayout.thaiRow1
+                        val row3 = if (isShift) MyanmarLayout.thaiRow3Shift else MyanmarLayout.thaiRow2
+                        val row4 = if (isShift) MyanmarLayout.thaiRow4Shift else MyanmarLayout.thaiRow3
+
+                        container.addView(buildRow(topRow))
+                        container.addView(buildRow(row2))
+                        container.addView(buildRow(row3))
+                        container.addView(buildRow(shiftRow(row4)))
+                        container.addView(buildRow(bottomRow()))
+                    }
+
+                    InputLang.ENGLISH -> {
+                        container.addView(buildRow(MyanmarLayout.englishNumbersRow1))
+                        container.addView(buildRow(MyanmarLayout.englishRow1))
+                        container.addView(buildRow(MyanmarLayout.englishRow2))
+                        container.addView(buildRow(shiftRow(MyanmarLayout.englishRow3)))
+                        container.addView(buildRow(bottomRow()))
+                    }
+                }
             }
 
             Mode.NUMBERS -> {
@@ -182,12 +192,41 @@ class MyanmarKeyboardService : InputMethodService() {
     }
 
     private fun langKey() = KeyModel(
-        label = if (isEnglish) "မြန်" else "EN",
+        label = when (currentLang) {
+            InputLang.MYANMAR -> "ไทย"
+            InputLang.THAI -> "EN"
+            InputLang.ENGLISH -> "မြန်"
+        },
         action = KeyAction.SWITCH_LANGUAGE,
         flexWeight = 1.3f
     )
 
-    // အောက်ဆုံးတန်း ခလုတ်များ (ရှင်းလင်းပြီး Space အကျယ်ကြီး ဖြစ်သွားပါပြီ)
+    private fun cycleInputLanguage() {
+        currentLang = when (currentLang) {
+            InputLang.MYANMAR -> InputLang.THAI
+            InputLang.THAI -> InputLang.ENGLISH
+            InputLang.ENGLISH -> InputLang.MYANMAR
+        }
+        isShift = false
+
+        when (currentLang) {
+            InputLang.MYANMAR -> {
+                voiceLanguage = "my-MM"
+                translateTarget = "th"
+            }
+            InputLang.THAI -> {
+                voiceLanguage = "th-TH"
+                translateTarget = "my"
+            }
+            InputLang.ENGLISH -> {
+                voiceLanguage = "en-US"
+                translateTarget = "my"
+            }
+        }
+        refresh()
+    }
+
+    // အောက်ဆုံးတန်း ခလုတ်များ
     private fun bottomRow(): List<KeyModel> {
         val numKey = if (mode == Mode.LETTERS)
             KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.4f)
@@ -302,24 +341,20 @@ class MyanmarKeyboardService : InputMethodService() {
 
     // ---------- Myanmar Unicode ordering rules ----------
 
-       // ---------- Myanmar Unicode ordering rules ----------
-
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
-        // 1. သဝေထိုး ("ေ") ကို ဗျည်းနောက်မှ ထည့်စေရန် (ဥပမာ- န + ေ = နေ)
-        if (rawChar == "ေ") {
+        if (rawChar == "ေ" || rawChar == "\u1031") {
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
             if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
                 ic.deleteSurroundingText(1, 0)
-                ic.commitText(prev1 + "ေ", 1) // Unicode \u1031 ဖြင့် မှန်ကန်စွာ ပေါင်းစပ်ပေးသည်
+                ic.commitText(prev1 + "\u1031", 1)
                 return
             }
-            ic.commitText("ေ", 1)
+            ic.commitText("\u1031", 1)
             return
         }
 
-        // 2. ယပင့်၊ ရရစ်၊ ဝဆွဲ၊ ဟထိုး အတွက် Unicode အစီအစဉ်
         if (rawChar.matches(MEDIAL_REGEX)) {
             val recent = ic.getTextBeforeCursor(6, 0)?.toString() ?: ""
             if (recent.isNotEmpty()) {
@@ -331,12 +366,6 @@ class MyanmarKeyboardService : InputMethodService() {
                     return
                 }
             }
-        }
-
-        // 3. အခြား စာလုံးများအတွက် ပုံမှန်ထည့်သွင်းခြင်း
-        ic.commitText(rawChar, 1)
-    }
-
         }
 
         ic.commitText(rawChar, 1)
@@ -376,10 +405,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 refresh()
             }
 
-            KeyAction.SWITCH_LANGUAGE -> {
-                isEnglish = !isEnglish
-                refresh()
-            }
+            KeyAction.SWITCH_LANGUAGE -> cycleInputLanguage()
 
             KeyAction.VOICE -> toggleVoiceListening()
 
@@ -406,15 +432,16 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.NONE -> {
                 val rawOut = key.output.ifEmpty { key.label }
-                val output = if (isShift && isEnglish) rawOut.uppercase() else rawOut
+                val isEng = currentLang == InputLang.ENGLISH
+                val output = if (isShift && isEng) rawOut.uppercase() else rawOut
 
-                if (!isEnglish && mode == Mode.LETTERS && output.length == 1) {
+                if (currentLang == InputLang.MYANMAR && mode == Mode.LETTERS && output.length == 1) {
                     commitMyanmarChar(output)
                 } else {
                     ic.commitText(output, 1)
                 }
 
-                if (isShift && !isEnglish) {
+                if (isShift && !isEng) {
                     isShift = false
                     refresh()
                 }
