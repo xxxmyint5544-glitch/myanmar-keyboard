@@ -302,12 +302,12 @@ class MyanmarKeyboardService : InputMethodService() {
 
     // ---------- Myanmar Unicode ordering rules ----------
 
-        private fun commitMyanmarChar(rawChar: String) {
+            private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
         if (rawChar == "ေ") {
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
-            if (prev1.matches(CONSONANT_REGEX)) {
+            if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(prev1 + "ေ", 1)
                 return
@@ -329,6 +329,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
         ic.commitText(rawChar, 1)
     }
+
 
 
     private fun onKey(key: KeyModel) {
