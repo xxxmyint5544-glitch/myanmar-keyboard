@@ -267,13 +267,13 @@ class MyanmarKeyboardService : InputMethodService() {
         }
 
         val kbLabel = when {
-            isThaiVoice -> "🌐 แป้นพิมพ์"
+            isThaiVoice -> "🌐 แป้น"
             isEngVoice -> "🌐 KB"
             else -> "🌐 ကီးဘုတ်"
         }
 
         val voiceLabel = when {
-            isThaiVoice -> "🎙️ 🇹🇭 เสียงไทย"
+            isThaiVoice -> "🎙️ 🇹🇭 ไทย"
             isEngVoice -> "🎙️ 🇺🇸 Eng"
             else -> "🎙️ 🇲🇲 မြန်မာ"
         }
@@ -302,10 +302,10 @@ class MyanmarKeyboardService : InputMethodService() {
         }
 
         return listOf(
-            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.15f),
-            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.3f),
+            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.1f),
+            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.25f),
             KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.25f),
-            KeyModel(emojiLabel, action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 1.05f)
+            KeyModel(emojiLabel, action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 1.1f)
         )
     }
 
@@ -389,7 +389,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val rowPaddingPx = (4 * density).toInt()
         val keyHeightPx = (customHeightDp * density).toInt()
         val marginPx = (2 * density).toInt()
-        val horizontalPad = if (isToolbar) (3 * density).toInt() else (2 * density).toInt()
+        val horizontalPad = if (isToolbar) (2 * density).toInt() else (2 * density).toInt()
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -480,23 +480,13 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
-        // သဝေထိုး ("ေ" / "\u1031") ကို ဗျည်းနောက်မှာ မှန်ကန်စွာ ထည့်သွင်းရန်
-        // ဗျည်းအနောက်မှာ ဝိုက်ချ/ရေးချ/သတ်/အသတ် တစ်ခုခု ပါပြီးသား ဖြစ်နေလျှင်လည်း ထိုဗျည်းနောက်မှာ "ေ" ကို ထည့်ပေးမည်
+        // သဝေထိုး ("ေ" / "\u1031") ကို ဗျည်းတစ်လုံးချင်းစီနောက်မှာ မှန်ကန်စွာ ထည့်သွင်းရန်
         if (rawChar == "ေ" || rawChar == "\u1031") {
-            val prev = ic.getTextBeforeCursor(4, 0)?.toString() ?: ""
-            if (prev.isNotEmpty()) {
-                val lastConsonantIndex = CONSONANT_REGEX.findAll(prev).lastOrNull()?.range?.last
-                if (lastConsonantIndex != null) {
-                    val afterConsonant = prev.substring(lastConsonantIndex + 1)
-                    val allowedTrailing = Regex("^[ျြွှါာိီုူဲောော်ိုံ်]*$")
-                    if (afterConsonant.matches(allowedTrailing)) {
-                        val removeLen = prev.length - lastConsonantIndex
-                        val consonant = prev[lastConsonantIndex]
-                        ic.deleteSurroundingText(removeLen, 0)
-                        ic.commitText(consonant + "\u1031" + afterConsonant, 1)
-                        return
-                    }
-                }
+            val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+            if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(prev1 + "\u1031", 1)
+                return
             }
             ic.commitText("\u1031", 1)
             return
@@ -719,7 +709,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val label = when (voiceLanguage) {
             "my-MM" -> "🎙️ 🇲🇲 မြန်မာအသံ"
             "en-US" -> "🎙️ 🇺🇸 အင်္ဂလိပ်အသံ"
-            else -> "🎙️ 🇹🇭 เสียงไทย"
+            else -> "🎙️ 🇹🇭 ไทย"
         }
         Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
         refresh()
