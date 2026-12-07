@@ -44,6 +44,48 @@ object MyanmarLayout {
         KeyModel("ဉ"), KeyModel("ဦ"), KeyModel("?"), KeyModel("!"), KeyModel("\\")
     )
 
+    // ---------- Thai (Kedmanee standard) ----------
+    val thaiNumbersRow1 = listOf(
+        KeyModel("๑"), KeyModel("๒"), KeyModel("๓"), KeyModel("๔"), KeyModel("ู"),
+        KeyModel("ึ"), KeyModel("ค"), KeyModel("ต"), KeyModel("จ"), KeyModel("ข"),
+        KeyModel("ช")
+    )
+    val thaiRow1 = listOf(
+        KeyModel("ๆ"), KeyModel("ไ"), KeyModel("ำ"), KeyModel("พ"), KeyModel("ะ"),
+        KeyModel("ั"), KeyModel("ี"), KeyModel("ร"), KeyModel("น"), KeyModel("ย"),
+        KeyModel("บ"), KeyModel("ล")
+    )
+    val thaiRow2 = listOf(
+        KeyModel("ฟ"), KeyModel("ห"), KeyModel("ก"), KeyModel("ด"), KeyModel("เ"),
+        KeyModel("้"), KeyModel("่"), KeyModel("า"), KeyModel("ส"), KeyModel("ว"),
+        KeyModel("ง")
+    )
+    val thaiRow3 = listOf(
+        KeyModel("ผ"), KeyModel("ป"), KeyModel("แ"), KeyModel("อ"), KeyModel("ิ"),
+        KeyModel("ื"), KeyModel("ท"), KeyModel("ม"), KeyModel("ใ"), KeyModel("ฝ")
+    )
+
+    // ---------- Thai: shifted ----------
+    val thaiRow1Shift = listOf(
+        KeyModel("๕"), KeyModel("๖"), KeyModel("๗"), KeyModel("๘"), KeyModel("๙"),
+        KeyModel("๐"), KeyModel("ฆ"), KeyModel("ศ"), KeyModel("ซ"), KeyModel("ญ"),
+        KeyModel("ธ")
+    )
+    val thaiRow2Shift = listOf(
+        KeyModel("+"), KeyModel("๑"), KeyModel("/"), KeyModel("ภ"), KeyModel("ถ"),
+        KeyModel("ุ"), KeyModel("ึ"), KeyModel("ค"), KeyModel("ต"), KeyModel("จ"),
+        KeyModel("ข"), KeyModel("ช")
+    )
+    val thaiRow3Shift = listOf(
+        KeyModel("ฤ"), KeyModel("ฆ"), KeyModel("ฏ"), KeyModel("โ"), KeyModel("ฌ"),
+        KeyModel("็"), KeyModel("์"), KeyModel("ํ"), KeyModel("ษ"), KeyModel("ศ"),
+        KeyModel("ซ")
+    )
+    val thaiRow4Shift = listOf(
+        KeyModel("("), KeyModel(")"), KeyModel("ฉ"), KeyModel("ฮ"), KeyModel("ฺ"),
+        KeyModel("์"), KeyModel("?"), KeyModel("ฒ"), KeyModel("ฬ"), KeyModel("ฦ")
+    )
+
     // ---------- Numbers layer ----------
     val numbersRow1 = listOf(
         KeyModel("၁"), KeyModel("၂"), KeyModel("၃"), KeyModel("၄"), KeyModel("၅"),
@@ -99,5 +141,8 @@ object MyanmarLayout {
     ).map { KeyModel(it) }
     val emojiRow3 = listOf(
         "😢", "😭", "😡", "😴", "🥰", "😅", "🙄", "😇", "🤗", "👋"
+    ).map { KeyModel(it) }
+    val emojiRow4 = listOf(
+        "🇹🇭", "🇲🇲", "🇺🇸", "💯", "⭐", "💬", "🌍", "🎶", "📸", "✨"
     ).map { KeyModel(it) }
 }
