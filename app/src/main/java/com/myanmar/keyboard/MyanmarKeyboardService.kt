@@ -75,14 +75,13 @@ class MyanmarKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, bottomPad)
         }
 
-        // အပေါ်ဆုံး လုပ်ဆောင်ချက်တန်း (Top Toolbar)
         container.addView(buildRow(topToolbarRow(), customHeightDp = 40, customTextSize = 13f))
 
         when (mode) {
             Mode.LETTERS -> {
                 when (currentLang) {
                     InputLang.MYANMAR -> {
-                        val topRow = if (isShift) MyanmarLayout.lettersRow1Shift else MyanmarLayout.numbersRow1
+                        val topRow = if (isShift) MyanmarLayout.lettersRow1Shift else MyanmarLayout.lettersRow1
                         val row2 = if (isShift) MyanmarLayout.lettersRow2Shift else MyanmarLayout.lettersRow2
                         val row3 = if (isShift) MyanmarLayout.lettersRow3Shift else MyanmarLayout.lettersRow3
                         val row4 = if (isShift) MyanmarLayout.lettersRow4Shift else MyanmarLayout.lettersRow4
@@ -135,6 +134,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 container.addView(buildRow(MyanmarLayout.emojiRow1))
                 container.addView(buildRow(MyanmarLayout.emojiRow2))
                 container.addView(buildRow(MyanmarLayout.emojiRow3))
+                container.addView(buildRow(MyanmarLayout.emojiRow4))
                 container.addView(
                     buildRow(
                         listOf(
@@ -148,7 +148,6 @@ class MyanmarKeyboardService : InputMethodService() {
         return container
     }
 
-    // အပေါ်တန်း ခလုတ်များ (ကီးဘုတ်ပြောင်း၊ အသံ၊ ဘာသာပြန်၊ Emoji)
     private fun topToolbarRow(): List<KeyModel> {
         if (isListening) {
             return listOf(
@@ -226,7 +225,6 @@ class MyanmarKeyboardService : InputMethodService() {
         refresh()
     }
 
-    // အောက်ဆုံးတန်း ခလုတ်များ
     private fun bottomRow(): List<KeyModel> {
         val numKey = if (mode == Mode.LETTERS)
             KeyModel("123", action = KeyAction.SWITCH_TO_NUMBERS, flexWeight = 1.4f)
