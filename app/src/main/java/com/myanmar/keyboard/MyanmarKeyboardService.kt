@@ -302,20 +302,24 @@ class MyanmarKeyboardService : InputMethodService() {
 
     // ---------- Myanmar Unicode ordering rules ----------
 
+       // ---------- Myanmar Unicode ordering rules ----------
+
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
+        // 1. သဝေထိုး ("ေ") ကို ဗျည်းနောက်မှ ထည့်စေရန် (ဥပမာ- န + ေ = နေ)
         if (rawChar == "ေ") {
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
             if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
                 ic.deleteSurroundingText(1, 0)
-                ic.commitText(prev1 + "\u1031", 1)
+                ic.commitText(prev1 + "ေ", 1) // Unicode \u1031 ဖြင့် မှန်ကန်စွာ ပေါင်းစပ်ပေးသည်
                 return
             }
-            ic.commitText("\u1031", 1)
+            ic.commitText("ေ", 1)
             return
         }
 
+        // 2. ယပင့်၊ ရရစ်၊ ဝဆွဲ၊ ဟထိုး အတွက် Unicode အစီအစဉ်
         if (rawChar.matches(MEDIAL_REGEX)) {
             val recent = ic.getTextBeforeCursor(6, 0)?.toString() ?: ""
             if (recent.isNotEmpty()) {
@@ -327,6 +331,12 @@ class MyanmarKeyboardService : InputMethodService() {
                     return
                 }
             }
+        }
+
+        // 3. အခြား စာလုံးများအတွက် ပုံမှန်ထည့်သွင်းခြင်း
+        ic.commitText(rawChar, 1)
+    }
+
         }
 
         ic.commitText(rawChar, 1)
