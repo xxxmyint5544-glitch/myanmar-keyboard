@@ -438,7 +438,7 @@ class MyanmarKeyboardService : InputMethodService() {
             val isSpecial = key.action != KeyAction.NONE
             val btn = Button(this).apply {
                 text = key.label
-                
+
                 textSize = customTextSize
                     ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
                         21f
@@ -447,7 +447,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     } else {
                         13.5f
                     }
-                
+
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -528,39 +528,45 @@ class MyanmarKeyboardService : InputMethodService() {
         } catch (_: Exception) {}
     }
 
+    // --- FIXED: pending "ေ" vowel sign can never be silently dropped anymore ---
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
-        if (rawChar == "ေ" || rawChar == "\u1031") {
+        if (rawChar == "ေ" || rawChar == "ေ") {
             if (eVowelMode == "E_FIRST") {
-                ic.commitText("\u1031", 1)
+                ic.commitText("ေ", 1)
                 pendingEVowel = false
                 return
             }
 
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
-            if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
-                ic.deleteSurroundingText(1, 0)
-                ic.commitText(prev1 + "\u1031", 1)
+            if (prev1.isNotEmpty() && (prev1.matches(CONSONANT_REGEX) || prev1.matches(MEDIAL_REGEX))) {
+                // Consonant (or consonant+medial) already typed — normal in-order case.
+                // Commit the vowel sign directly, no reordering needed.
+                ic.commitText("ေ", 1)
                 pendingEVowel = false
                 return
             }
 
+            // Nothing typed yet for this syllable — wait for the consonant that
+            // should come next, so it can be stored in the correct order.
             pendingEVowel = true
             return
         }
 
-        if (pendingEVowel && eVowelMode != "E_FIRST" && rawChar.matches(CONSONANT_REGEX)) {
+        if (pendingEVowel) {
+            // A pending vowel sign is waiting — never let it silently disappear,
+            // no matter what the next character turns out to be.
             pendingEVowel = false
-            ic.commitText(rawChar + "\u1031", 1)
-            return
-        }
-
-        if (!rawChar.matches(MEDIAL_REGEX) && !rawChar.matches(VOWEL_REGEX) && rawChar != "ေ" && rawChar != "\u1031") {
-            if (pendingEVowel) {
-                ic.commitText("\u1031", 1)
-                pendingEVowel = false
+            if (rawChar.matches(CONSONANT_REGEX)) {
+                // Correct Unicode order: consonant first, then the vowel sign.
+                ic.commitText(rawChar + "ေ", 1)
+            } else {
+                // Not a consonant — flush the vowel sign first, then this character.
+                ic.commitText("ေ", 1)
+                ic.commitText(rawChar, 1)
             }
+            return
         }
 
         if (rawChar.matches(MEDIAL_REGEX)) {
@@ -595,7 +601,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SPACE -> {
                 if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
+                    ic.commitText("ေ", 1)
                     pendingEVowel = false
                 }
                 ic.commitText(" ", 1)
@@ -603,7 +609,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.ENTER -> {
                 if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
+                    ic.commitText("ေ", 1)
                     pendingEVowel = false
                 }
                 ic.commitText("\n", 1)
@@ -631,7 +637,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SWITCH_LANGUAGE -> {
                 if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
+                    ic.commitText("ေ", 1)
                     pendingEVowel = false
                 }
                 cycleInputLanguage()
@@ -648,7 +654,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SEND -> {
                 if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
+                    ic.commitText("ေ", 1)
                     pendingEVowel = false
                 }
                 val info = currentInputEditorInfo
@@ -673,7 +679,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     commitMyanmarChar(output)
                 } else {
                     if (pendingEVowel) {
-                        ic.commitText("\u1031", 1)
+                        ic.commitText("ေ", 1)
                         pendingEVowel = false
                     }
                     ic.commitText(output, 1)
