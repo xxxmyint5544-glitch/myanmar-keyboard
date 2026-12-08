@@ -25,7 +25,6 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -356,7 +355,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 topToolbarRow(),
                 palette,
                 customHeightDp = 42,
-                customTextSize = 12f,
+                customTextSize = 11.5f,
                 isToolbar = true
             )
         )
@@ -635,21 +634,21 @@ class MyanmarKeyboardService : InputMethodService() {
             val btn = Button(this).apply {
                 text = key.label
                 
-                // ပုဂံကီးဘုတ်လို စာလုံးအကြီးကြီးနဲ့ မျက်စိထဲ ရှင်းလင်းပြတ်သားစေရန်
+                // ပုဂံကီးဘုတ်လို စာလုံးအကြီးကြီးနှင့် Bold Font
                 textSize = customTextSize
                     ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
-                        22f // ဗျည်း/သရများကို ၂၂f အထိ ကြီးကြီး၊ ရှင်းရှင်းပြခြင်း
+                        21f // ဗျည်း/သရများကို ၂၁f အထိ အကြီးကြီး ပြသခြင်း
                     } else if (key.label.length <= 2) {
-                        18f
+                        17f
                     } else {
-                        14f
+                        13.5f
                     }
                 
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                typeface = Typeface.DEFAULT_BOLD // Bagan Keyboard ကဲ့သို့ Bold စာလုံး
+                typeface = Typeface.DEFAULT_BOLD
 
                 background = if (isSpecial) {
                     if (key.action == KeyAction.VOICE && isListening) {
