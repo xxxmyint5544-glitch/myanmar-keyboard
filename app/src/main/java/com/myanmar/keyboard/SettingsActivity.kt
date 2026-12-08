@@ -35,7 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         const val KEY_DEFAULT_LANG = "pref_default_lang"
         const val KEY_VOICE_LANG = "pref_voice_lang"
         const val KEY_TRANSLATE_TARGET = "pref_translate_target"
-        const val KEY_E_VOWEL_MODE = "pref_e_vowel_mode" // "STANDARD" or "E_FIRST"
+        const val KEY_E_VOWEL_MODE = "pref_e_vowel_mode"
         const val KEY_BG_IMAGE_URI = "bg_image_uri"
         private const val recordAudioRequestCode = 3001
     }
@@ -43,7 +43,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var adContainer: FrameLayout
     private lateinit var statusTextView: TextView
 
-    // Gallery မှ ပုံရွေးချယ်ရန် Launcher
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -188,7 +187,6 @@ class SettingsActivity : AppCompatActivity() {
         }
         content.addView(statusTextView)
 
-        // Wallpaper Card
         content.addView(buildWallpaperCard())
         content.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(12))
@@ -199,7 +197,6 @@ class SettingsActivity : AppCompatActivity() {
         scrollView.addView(content)
         rootContainer.addView(scrollView)
 
-        // Future AdMob Banner Container (ready for ads later)
         adContainer = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -393,7 +390,7 @@ class SettingsActivity : AppCompatActivity() {
         card.addView(sectionLabel("မြန်မာ သဝေထိုး (ေ) ရိုက်နည်းစနစ်"))
         card.addView(makeChoiceRow(
             options = listOf(
-                "STANDARD" to "ဗျည်း + ေ (Unicode)",
+                "STANDARD" to "ဗျည်း + ေ",
                 "E_FIRST" to "ေ + ဗျည်း"
             ),
             selectedKey = currentEMode
@@ -476,7 +473,7 @@ class SettingsActivity : AppCompatActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         statusTextView.text =
-            "Enabled: ${if (isEnabled) "Yes" else "No"}  |  Selected: ${if (isSelected) "Yes" else "No"}  \vert{}  Mic: ${if (micGranted) "Granted" else "Off"}"
+            "Enabled: ${if (isEnabled) "Yes" else "No"}  |  Selected: ${if (isSelected) "Yes" else "No"}  |  Mic: ${if (micGranted) "Granted" else "Off"}"
     }
 
     private fun requestVoicePermission() {
