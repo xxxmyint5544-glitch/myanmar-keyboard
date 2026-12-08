@@ -614,7 +614,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        customHeightDp: Int = 48, // ပုဂံကီးဘုတ်ကဲ့သို့ စာလုံးကြီးကြီး ဝင်ဆံ့အောင် ခလုတ်အမြင့်ကို 48dp သို့ အနည်းငယ်မြှင့်ထားသည်
+        customHeightDp: Int = 48,
         customTextSize: Float? = null,
         isToolbar: Boolean = false
     ): LinearLayout {
@@ -634,21 +634,20 @@ class MyanmarKeyboardService : InputMethodService() {
             val btn = Button(this).apply {
                 text = key.label
                 
-                // --- ပုဂံကီးဘုတ်ကဲ့သို့ စာလုံးအရွယ်အစား ကြီးကြီး၊ ထင်ရှားသော bold font ထားခြင်း ---
                 textSize = customTextSize
                     ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
-                        21.5f // ဗျည်း/သရများကို ၂၁.၅f အထိ ကြီးကြီး၊ ရှင်းရှင်း ပြသခြင်း
+                        21.5f
                     } else if (key.label.length <= 2) {
-                        18f // စာလုံး ၂ လုံးအထိကို 18f
+                        18f
                     } else {
-                        14.5f // Function ခလုတ်ရှည်များကို 14.5f
+                        14.5f
                     }
                 
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                typeface = Typeface.DEFAULT_BOLD // စာလုံးများကို ပိုမိုထင်ရှားစေရန် Bold စာလုံးသုံးသည်
+                typeface = Typeface.DEFAULT_BOLD
 
                 background = if (isSpecial) {
                     if (key.action == KeyAction.VOICE && isListening) {
