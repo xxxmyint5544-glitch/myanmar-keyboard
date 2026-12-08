@@ -614,7 +614,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        customHeightDp: Int = 48,
+        customHeightDp: Int = 46,
         customTextSize: Float? = null,
         isToolbar: Boolean = false
     ): LinearLayout {
@@ -634,20 +634,21 @@ class MyanmarKeyboardService : InputMethodService() {
             val btn = Button(this).apply {
                 text = key.label
                 
+                // --- စာလုံးအရွယ်အစားကို ဖုန်းမျက်နှာပြင်မှာ ရှင်းရှင်းလင်းလင်းနှင့် အနေတော် ဝင်ဆံ့အောင် သတ်မှတ်ခြင်း ---
                 textSize = customTextSize
                     ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
-                        21.5f
+                        20f // ဗျည်း/သရ တစ်လုံးတည်းကို ရှင်းရှင်းလင်းလင်း ၂၀f
                     } else if (key.label.length <= 2) {
-                        18f
+                        16.5f
                     } else {
-                        14.5f
+                        13.5f // Function keys များကို စာလုံးမပြတ်အောင် ၁၃.၅f
                     }
                 
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                typeface = Typeface.DEFAULT_BOLD
+                typeface = Typeface.DEFAULT_BOLD // ပုဂံကီးဘုတ်ကဲ့သို့ bold font ထားရှိခြင်း
 
                 background = if (isSpecial) {
                     if (key.action == KeyAction.VOICE && isListening) {
