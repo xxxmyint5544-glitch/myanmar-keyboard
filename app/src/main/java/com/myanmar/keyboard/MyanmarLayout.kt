@@ -2,7 +2,7 @@ package com.myanmar.keyboard
 
 object MyanmarLayout {
 
-    // --- ၁။ မြန်မာစာလုံး (ပုံမှန် Normal View) ---
+    // --- ၁။ မြန်မာစာလုံး (ပုံမှန် View) ---
     val lettersRow1 = listOf(
         KeyModel("၁", "၁"), KeyModel("၂", "၂"), KeyModel("၃", "၃"), KeyModel("၄", "၄"), KeyModel("၅", "၅"),
         KeyModel("၆", "၆"), KeyModel("၇", "၇"), KeyModel("၈", "၈"), KeyModel("၉", "၉"), KeyModel("၀", "၀")
