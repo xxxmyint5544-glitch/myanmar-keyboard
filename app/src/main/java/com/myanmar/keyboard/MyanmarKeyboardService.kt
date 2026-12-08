@@ -1,17 +1,12 @@
 package com.myanmar.keyboard
 
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.graphics.PorterDuff
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -20,16 +15,13 @@ import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.speech.tts.TextToSpeech
 import android.text.TextUtils
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import java.net.HttpURLConnection
@@ -103,13 +95,6 @@ class MyanmarKeyboardService : InputMethodService() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private var isDeletingHeld = false
 
-    private var textToSpeech: TextToSpeech? = null
-    private var isTtsReady = false
-
-    private lateinit var clipboardBar: LinearLayout
-    private lateinit var clipboardText: TextView
-    private var lastClipboardContent = ""
-
     private val repeatDeleteRunnable = object : Runnable {
         override fun run() {
             if (!isDeletingHeld) return
@@ -121,19 +106,6 @@ class MyanmarKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        initTtsAsync()
-    }
-
-    private fun initTtsAsync() {
-        backgroundExecutor.execute {
-            try {
-                textToSpeech = TextToSpeech(applicationContext) { status ->
-                    if (status == TextToSpeech.SUCCESS) {
-                        isTtsReady = true
-                    }
-                }
-            } catch (_: Exception) {}
-        }
     }
 
     override fun onCreateInputView(): View {
@@ -142,9 +114,6 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun refresh() {
         setInputView(buildKeyboard())
-        if (lastClipboardContent.isNotBlank()) {
-            showClipboardBar(lastClipboardContent)
-        }
     }
 
     private fun applyInputLanguage(lang: InputLang) {
@@ -165,36 +134,6 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
         refresh()
-    }
-
-    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
-        super.onStartInputView(info, restarting)
-        checkClipboardAsync()
-    }
-
-    private fun checkClipboardAsync() {
-        backgroundExecutor.execute {
-            try {
-                val clipService = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@execute
-                if (clipService.hasPrimaryClip()) {
-                    val item = clipService.primaryClip?.getItemAt(0)
-                    val text = item?.text?.toString() ?: ""
-                    if (text.isNotBlank()) {
-                        lastClipboardContent = text
-                        mainHandler.post {
-                            showClipboardBar(text)
-                        }
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-    }
-
-    private fun showClipboardBar(text: String) {
-        if (!::clipboardBar.isInitialized) return
-        val trimmed = if (text.length > 50) text.take(47) + "..." else text
-        clipboardText.text = "📋: $trimmed"
-        clipboardBar.visibility = View.VISIBLE
     }
 
     private fun paletteFor(theme: KeyboardTheme): ThemePalette {
@@ -237,20 +176,10 @@ class MyanmarKeyboardService : InputMethodService() {
         val radius = 6 * density
         val strokeWidth = (1 * density).toInt().coerceAtLeast(1)
 
-        val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val hasCustomBg = !prefs.getString(SettingsActivity.KEY_BG_IMAGE_URI, null).isNullOrBlank()
-
-        val finalFill = if (hasCustomBg) {
-            val alpha = (255 * 0.82).toInt()
-            Color.argb(alpha, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor))
-        } else {
-            fillColor
-        }
-
         val normalShape = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(finalFill)
+            setColor(fillColor)
             setStroke(strokeWidth, strokeColor)
         }
 
@@ -273,82 +202,10 @@ class MyanmarKeyboardService : InputMethodService() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(palette.keyboardBg)
             val bottomPad = (6 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
-
-        val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val bgUriStr = prefs.getString(SettingsActivity.KEY_BG_IMAGE_URI, null)
-
-        if (!bgUriStr.isNullOrBlank()) {
-            try {
-                val imageUri = Uri.parse(bgUriStr)
-                contentResolver.openInputStream(imageUri)?.use { inputStream ->
-                    val bitmap = BitmapFactory.decodeStream(inputStream)
-                    if (bitmap != null) {
-                        val drawable = BitmapDrawable(resources, bitmap).apply {
-                            gravity = Gravity.FILL
-                            setColorFilter(Color.parseColor("#D90A0F1A"), PorterDuff.Mode.SRC_OVER)
-                        }
-                        container.background = drawable
-                    } else {
-                        container.setBackgroundColor(palette.keyboardBg)
-                    }
-                }
-            } catch (_: Exception) {
-                container.setBackgroundColor(palette.keyboardBg)
-            }
-        } else {
-            container.setBackgroundColor(palette.keyboardBg)
-        }
-
-        clipboardBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#E61E293B"))
-            setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
-            gravity = Gravity.CENTER_VERTICAL
-            visibility = View.GONE
-        }
-
-        clipboardText = TextView(this).apply {
-            textSize = 12f
-            setTextColor(Color.parseColor("#F1F5F9"))
-            ellipsize = TextUtils.TruncateAt.END
-            maxLines = 1
-            typeface = Typeface.DEFAULT
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                rightMargin = (6 * density).toInt()
-            }
-        }
-        clipboardBar.addView(clipboardText)
-
-        val makeMiniBtn = { txt: String, bgHex: String, onClick: () -> Unit ->
-            Button(this).apply {
-                text = txt
-                textSize = 10f
-                isAllCaps = false
-                setTextColor(Color.WHITE)
-                setPadding((6 * density).toInt(), 0, (6 * density).toInt(), 0)
-                background = GradientDrawable().apply {
-                    cornerRadius = 4 * density
-                    setColor(Color.parseColor(bgHex))
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (28 * density).toInt()
-                ).apply {
-                    rightMargin = (4 * density).toInt()
-                }
-                setOnClickListener { onClick() }
-            }
-        }
-
-        clipboardBar.addView(makeMiniBtn("📖 ပြန်မည်", "#0284C7") { translateClipboard() })
-        clipboardBar.addView(makeMiniBtn("🔊 ဖတ်ပြ", "#059669") { speakClipboard() })
-        clipboardBar.addView(makeMiniBtn("📋 Paste", "#4F46E5") { pasteClipboard() })
-        clipboardBar.addView(makeMiniBtn("✕", "#475569") { clipboardBar.visibility = View.GONE })
-
-        container.addView(clipboardBar)
 
         container.addView(
             buildRow(
@@ -432,55 +289,6 @@ class MyanmarKeyboardService : InputMethodService() {
         return container
     }
 
-    private fun translateClipboard() {
-        if (lastClipboardContent.isBlank()) return
-        Toast.makeText(this, "ဘာသာပြန်နေပါသည်...", Toast.LENGTH_SHORT).show()
-        backgroundExecutor.execute {
-            val translated = translateText(lastClipboardContent, translateTarget)
-            mainHandler.post {
-                if (!translated.isNullOrBlank()) {
-                    clipboardText.text = "📖: $translated"
-                } else {
-                    Toast.makeText(this, "ဘာသာပြန်မရပါ", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    }
-
-    private fun speakClipboard() {
-        if (lastClipboardContent.isBlank()) return
-        if (!isTtsReady || textToSpeech == null) {
-            Toast.makeText(this, "အသံစနစ် မအားသေးပါ", Toast.LENGTH_SHORT).show()
-            return
-        }
-        backgroundExecutor.execute {
-            val textToSpeak = lastClipboardContent
-            val isThai = textToSpeak.any { it in '\u0E00'..'\u0E7F' }
-            val isMy = textToSpeak.any { it in '\u1000'..'\u109F' }
-
-            val loc = when {
-                isThai -> Locale("th", "TH")
-                isMy -> Locale("my", "MM")
-                else -> Locale.US
-            }
-
-            mainHandler.post {
-                try {
-                    textToSpeech?.language = loc
-                    textToSpeech?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "clipboard_tts")
-                    Toast.makeText(this, "ဖတ်ပြနေပါသည်... 🔊", Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {}
-            }
-        }
-    }
-
-    private fun pasteClipboard() {
-        val ic = currentInputConnection ?: return
-        if (lastClipboardContent.isNotEmpty()) {
-            ic.commitText(lastClipboardContent, 1)
-        }
-    }
-
     private fun topToolbarRow(): List<KeyModel> {
         val isThaiVoice = voiceLanguage.startsWith("th", ignoreCase = true)
         val isEngVoice = voiceLanguage.startsWith("en", ignoreCase = true)
@@ -531,14 +339,11 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
 
-        val clipLabel = "📋 စာဖတ်"
-
         return listOf(
-            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 0.85f),
-            KeyModel(clipLabel, action = KeyAction.NONE, flexWeight = 1.0f),
-            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 0.95f),
-            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.0f),
-            KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 0.65f)
+            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.0f),
+            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.1f),
+            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.1f),
+            KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 0.8f)
         )
     }
 
@@ -634,10 +439,9 @@ class MyanmarKeyboardService : InputMethodService() {
             val btn = Button(this).apply {
                 text = key.label
                 
-                // ပုဂံကီးဘုတ်လို စာလုံးအကြီးကြီးနှင့် Bold Font
                 textSize = customTextSize
                     ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
-                        21f // ဗျည်း/သရများကို ၂၁f အထိ အကြီးကြီး ပြသခြင်း
+                        21f // ပုဂံကီးဘုတ်ကဲ့သို့ စာလုံးအကြီးကြီး ၂၁f
                     } else if (key.label.length <= 2) {
                         17f
                     } else {
@@ -777,10 +581,6 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun onKey(key: KeyModel) {
         val ic = currentInputConnection ?: return
-        if (key.label == "📋 စာဖတ်") {
-            checkClipboardAsync()
-            return
-        }
 
         when (key.action) {
             KeyAction.BACKSPACE -> {
@@ -1143,10 +943,6 @@ class MyanmarKeyboardService : InputMethodService() {
         mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.destroy()
-        } catch (_: Exception) {}
-        try {
-            textToSpeech?.stop()
-            textToSpeech?.shutdown()
         } catch (_: Exception) {}
         backgroundExecutor.shutdown()
         instance = null
