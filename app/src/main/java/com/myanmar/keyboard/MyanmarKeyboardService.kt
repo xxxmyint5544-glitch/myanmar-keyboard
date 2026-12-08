@@ -3,11 +3,15 @@ package com.myanmar.keyboard
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -24,7 +28,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -91,6 +94,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private var currentLang = InputLang.MYANMAR
     private var isShift = false
     private var isListening = false
+    private var micVolumeLevel = 0f
 
     private var pendingEVowel = false
 
@@ -99,11 +103,9 @@ class MyanmarKeyboardService : InputMethodService() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private var isDeletingHeld = false
 
-    // Text-To-Speech for reading aloud
     private var textToSpeech: TextToSpeech? = null
     private var isTtsReady = false
 
-    // Clipboard Read Bar UI components
     private lateinit var clipboardBar: LinearLayout
     private lateinit var clipboardText: TextView
     private var lastClipboardContent = ""
@@ -140,6 +142,9 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun refresh() {
         setInputView(buildKeyboard())
+        if (lastClipboardContent.isNotBlank()) {
+            showClipboardBar(lastClipboardContent)
+        }
     }
 
     private fun applyInputLanguage(lang: InputLang) {
@@ -174,7 +179,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 if (clipService.hasPrimaryClip()) {
                     val item = clipService.primaryClip?.getItemAt(0)
                     val text = item?.text?.toString() ?: ""
-                    if (text.isNotBlank() && text != lastClipboardContent) {
+                    if (text.isNotBlank()) {
                         lastClipboardContent = text
                         mainHandler.post {
                             showClipboardBar(text)
@@ -232,10 +237,20 @@ class MyanmarKeyboardService : InputMethodService() {
         val radius = 6 * density
         val strokeWidth = (1 * density).toInt().coerceAtLeast(1)
 
+        val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val hasCustomBg = !prefs.getString(SettingsActivity.KEY_BG_IMAGE_URI, null).isNullOrBlank()
+
+        val finalFill = if (hasCustomBg) {
+            val alpha = (255 * 0.82).toInt()
+            Color.argb(alpha, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor))
+        } else {
+            fillColor
+        }
+
         val normalShape = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(fillColor)
+            setColor(finalFill)
             setStroke(strokeWidth, strokeColor)
         }
 
@@ -258,15 +273,38 @@ class MyanmarKeyboardService : InputMethodService() {
 
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(palette.keyboardBg)
             val bottomPad = (6 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
 
-        // ---------- Clipboard Reader Bar ----------
+        val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val bgUriStr = prefs.getString(SettingsActivity.KEY_BG_IMAGE_URI, null)
+
+        if (!bgUriStr.isNullOrBlank()) {
+            try {
+                val imageUri = Uri.parse(bgUriStr)
+                contentResolver.openInputStream(imageUri)?.use { inputStream ->
+                    val bitmap = BitmapFactory.decodeStream(inputStream)
+                    if (bitmap != null) {
+                        val drawable = BitmapDrawable(resources, bitmap).apply {
+                            gravity = Gravity.FILL
+                            setColorFilter(Color.parseColor("#D90A0F1A"), PorterDuff.Mode.SRC_OVER)
+                        }
+                        container.background = drawable
+                    } else {
+                        container.setBackgroundColor(palette.keyboardBg)
+                    }
+                }
+            } catch (_: Exception) {
+                container.setBackgroundColor(palette.keyboardBg)
+            }
+        } else {
+            container.setBackgroundColor(palette.keyboardBg)
+        }
+
         clipboardBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#1E293B"))
+            setBackgroundColor(Color.parseColor("#E61E293B"))
             setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
@@ -448,62 +486,59 @@ class MyanmarKeyboardService : InputMethodService() {
         val isEngVoice = voiceLanguage.startsWith("en", ignoreCase = true)
 
         if (isListening) {
-            val stopText = when {
-                isThaiVoice -> "⏹ หยุด"
-                isEngVoice -> "⏹ Stop"
-                else -> "⏹ ရပ်မည်"
+            val waveIcon = when {
+                micVolumeLevel > 6f -> "● 🎙️ ▅▇▆▅"
+                micVolumeLevel > 3f -> "● 🎙️ ▄▅▄▃"
+                else -> "● 🎙️ ▃▂▃ "
             }
-            val sendText = when {
-                isThaiVoice -> "➤ ส่ง"
-                isEngVoice -> "➤ Send"
-                else -> "➤ ပို့မည်"
+            val stopText = when {
+                isThaiVoice -> "$waveIcon ฟังอยู่... [หยุด]"
+                isEngVoice -> "$waveIcon Listening... [Stop]"
+                else -> "$waveIcon နားထောင်နေသည်... [ရပ်ရန်]"
             }
             return listOf(
-                KeyModel(stopText, action = KeyAction.VOICE, flexWeight = 1.5f),
-                KeyModel(sendText, action = KeyAction.SEND, flexWeight = 1.5f)
+                KeyModel(stopText, action = KeyAction.VOICE, flexWeight = 1.0f)
             )
         }
 
         val kbLabel = when {
             isThaiVoice -> "🌐 แป้น"
             isEngVoice -> "🌐 KB"
-            else -> "🌐 ကီးဘုတ်"
+            else -> "🌐 KB"
         }
 
         val voiceLabel = when {
-            isThaiVoice -> "🎙️ 🇹🇭 ไทย"
-            isEngVoice -> "🎙️ 🇺🇸 Eng"
-            else -> "🎙️ 🇲🇲 မြန်မာ"
+            isThaiVoice -> "🎙️ ไทย"
+            isEngVoice -> "🎙️ Eng"
+            else -> "🎙️ မြန်"
         }
 
         val translateLabel = when {
             isThaiVoice -> when (translateTarget) {
-                "my" -> "🌍 แปลพม่า"
-                "en" -> "🌍 แปล Eng"
-                else -> "🌍 แปลไทย"
+                "my" -> "🌍 พม่า"
+                "en" -> "🌍 Eng"
+                else -> "🌍 ไทย"
             }
             isEngVoice -> when (translateTarget) {
-                "th" -> "🌍 To Thai"
-                "my" -> "🌍 To MM"
-                else -> "🌍 To EN"
+                "th" -> "🌍 Thai"
+                "my" -> "🌍 MM"
+                else -> "🌍 EN"
             }
             else -> when (translateTarget) {
-                "th" -> "🌍 ထိုင်းပြန်"
-                "en" -> "🌍 Engပြန်"
-                else -> "🌍 မြန်မာပြန်"
+                "th" -> "🌍 ထိုင်း"
+                "en" -> "🌍 Eng"
+                else -> "🌍 မြန်"
             }
         }
 
-        val emojiLabel = when {
-            isThaiVoice -> "😊 อิโมจิ"
-            else -> "😊 Emoji"
-        }
+        val clipLabel = "📋 စာဖတ်"
 
         return listOf(
-            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.1f),
-            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.25f),
-            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.25f),
-            KeyModel(emojiLabel, action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 1.1f)
+            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 0.85f),
+            KeyModel(clipLabel, action = KeyAction.NONE, flexWeight = 1.0f),
+            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 0.95f),
+            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.0f),
+            KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 0.65f)
         )
     }
 
@@ -579,7 +614,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        customHeightDp: Int = 46,
+        customHeightDp: Int = 48, // ပုဂံကီးဘုတ်ကဲ့သို့ စာလုံးကြီးကြီး ဝင်ဆံ့အောင် ခလုတ်အမြင့်ကို 48dp သို့ အနည်းငယ်မြှင့်ထားသည်
         customTextSize: Float? = null,
         isToolbar: Boolean = false
     ): LinearLayout {
@@ -587,7 +622,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val rowPaddingPx = (4 * density).toInt()
         val keyHeightPx = (customHeightDp * density).toInt()
         val marginPx = (2 * density).toInt()
-        val horizontalPad = if (isToolbar) (2 * density).toInt() else (2 * density).toInt()
+        val horizontalPad = if (isToolbar) (1 * density).toInt() else (2 * density).toInt()
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -598,18 +633,35 @@ class MyanmarKeyboardService : InputMethodService() {
             val isSpecial = key.action != KeyAction.NONE
             val btn = Button(this).apply {
                 text = key.label
+                
+                // --- ပုဂံကီးဘုတ်ကဲ့သို့ စာလုံးအရွယ်အစား ကြီးကြီး၊ ထင်ရှားသော bold font ထားခြင်း ---
                 textSize = customTextSize
-                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) 19f else 14f
+                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
+                        21.5f // ဗျည်း/သရများကို ၂၁.၅f အထိ ကြီးကြီး၊ ရှင်းရှင်း ပြသခြင်း
+                    } else if (key.label.length <= 2) {
+                        18f // စာလုံး ၂ လုံးအထိကို 18f
+                    } else {
+                        14.5f // Function ခလုတ်ရှည်များကို 14.5f
+                    }
+                
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
+                typeface = Typeface.DEFAULT_BOLD // စာလုံးများကို ပိုမိုထင်ရှားစေရန် Bold စာလုံးသုံးသည်
+
                 background = if (isSpecial) {
-                    createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
+                    if (key.action == KeyAction.VOICE && isListening) {
+                        createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"))
+                    } else {
+                        createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
+                    }
                 } else {
                     createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
                 }
-                setTextColor(if (isSpecial) palette.keySpecialText else palette.keyText)
+                setTextColor(if (isSpecial) {
+                    if (key.action == KeyAction.VOICE && isListening) Color.WHITE else palette.keySpecialText
+                } else palette.keyText)
             }
 
             val params = LinearLayout.LayoutParams(0, keyHeightPx, key.flexWeight).apply {
@@ -669,11 +721,8 @@ class MyanmarKeyboardService : InputMethodService() {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             @Suppress("DEPRECATION")
             vibrator?.vibrate(15)
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
     }
-
-    // ---------- Myanmar Unicode ordering rules ----------
 
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
@@ -728,6 +777,11 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun onKey(key: KeyModel) {
         val ic = currentInputConnection ?: return
+        if (key.label == "📋 စာဖတ်") {
+            checkClipboardAsync()
+            return
+        }
+
         when (key.action) {
             KeyAction.BACKSPACE -> {
                 pendingEVowel = false
@@ -832,8 +886,6 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
     }
-
-    // ---------- Translate feature ----------
 
     private fun cycleTranslateTarget() {
         translateTarget = when (translateTarget) {
@@ -944,8 +996,6 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
-    // ---------- Voice typing feature ----------
-
     private fun cycleVoiceLanguage() {
         voiceLanguage = when (voiceLanguage) {
             "my-MM" -> "en-US"
@@ -979,18 +1029,19 @@ class MyanmarKeyboardService : InputMethodService() {
             return
         }
         isListening = true
+        micVolumeLevel = 0f
         refresh()
         launchRecognition()
     }
 
     private fun stopVoiceListening() {
         isListening = false
+        micVolumeLevel = 0f
         mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.stopListening()
             speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         speechRecognizer = null
         refresh()
     }
@@ -999,20 +1050,32 @@ class MyanmarKeyboardService : InputMethodService() {
         if (!isListening) return
         try {
             speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            }
+            putExtra("android.speech.extra.DICTATION_MODE", true)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
         }
 
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                if (!isListening) return
+                micVolumeLevel = rmsdB.coerceIn(0f, 10f)
+                mainHandler.post {
+                    refresh()
+                }
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
 
@@ -1027,12 +1090,10 @@ class MyanmarKeyboardService : InputMethodService() {
                         ).show()
                         stopVoiceListening()
                     }
-
                     SpeechRecognizer.ERROR_NO_MATCH,
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                         mainHandler.postDelayed({ launchRecognition() }, 200)
                     }
-
                     else -> {
                         mainHandler.postDelayed({ launchRecognition() }, 900)
                     }
@@ -1050,7 +1111,13 @@ class MyanmarKeyboardService : InputMethodService() {
                 }
             }
 
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val text = matches?.firstOrNull()
+                if (!text.isNullOrBlank()) {
+                    currentInputConnection?.setComposingText(text, 1)
+                }
+            }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
 
@@ -1076,8 +1143,7 @@ class MyanmarKeyboardService : InputMethodService() {
         mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         try {
             textToSpeech?.stop()
             textToSpeech?.shutdown()
