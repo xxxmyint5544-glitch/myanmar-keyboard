@@ -1,11 +1,14 @@
 package com.myanmar.keyboard
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,18 +16,24 @@ import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.text.TextUtils
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.Locale
+import java.util.concurrent.Executors
 
 class MyanmarKeyboardService : InputMethodService() {
 
@@ -83,12 +92,21 @@ class MyanmarKeyboardService : InputMethodService() {
     private var isShift = false
     private var isListening = false
 
-    // "ေ" ရိုက်ပြီး နောက်မှ ဗျည်းရိုက်ရင် ကူးပြောင်းပေးဖို့ variable
     private var pendingEVowel = false
 
     private var speechRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private var isDeletingHeld = false
+
+    // Text-To-Speech for reading aloud
+    private var textToSpeech: TextToSpeech? = null
+    private var isTtsReady = false
+
+    // Clipboard Read Bar UI components
+    private lateinit var clipboardBar: LinearLayout
+    private lateinit var clipboardText: TextView
+    private var lastClipboardContent = ""
 
     private val repeatDeleteRunnable = object : Runnable {
         override fun run() {
@@ -101,6 +119,19 @@ class MyanmarKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        initTtsAsync()
+    }
+
+    private fun initTtsAsync() {
+        backgroundExecutor.execute {
+            try {
+                textToSpeech = TextToSpeech(applicationContext) { status ->
+                    if (status == TextToSpeech.SUCCESS) {
+                        isTtsReady = true
+                    }
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     override fun onCreateInputView(): View {
@@ -129,6 +160,36 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
         refresh()
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        checkClipboardAsync()
+    }
+
+    private fun checkClipboardAsync() {
+        backgroundExecutor.execute {
+            try {
+                val clipService = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@execute
+                if (clipService.hasPrimaryClip()) {
+                    val item = clipService.primaryClip?.getItemAt(0)
+                    val text = item?.text?.toString() ?: ""
+                    if (text.isNotBlank() && text != lastClipboardContent) {
+                        lastClipboardContent = text
+                        mainHandler.post {
+                            showClipboardBar(text)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun showClipboardBar(text: String) {
+        if (!::clipboardBar.isInitialized) return
+        val trimmed = if (text.length > 50) text.take(47) + "..." else text
+        clipboardText.text = "📋: $trimmed"
+        clipboardBar.visibility = View.VISIBLE
     }
 
     private fun paletteFor(theme: KeyboardTheme): ThemePalette {
@@ -193,12 +254,63 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun buildKeyboard(): View {
         val palette = paletteFor(currentTheme)
+        val density = resources.displayMetrics.density
+
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.keyboardBg)
-            val bottomPad = (6 * resources.displayMetrics.density).toInt()
+            val bottomPad = (6 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
+
+        // ---------- Clipboard Reader Bar ----------
+        clipboardBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.parseColor("#1E293B"))
+            setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+
+        clipboardText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.parseColor("#F1F5F9"))
+            ellipsize = TextUtils.TruncateAt.END
+            maxLines = 1
+            typeface = Typeface.DEFAULT
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                rightMargin = (6 * density).toInt()
+            }
+        }
+        clipboardBar.addView(clipboardText)
+
+        val makeMiniBtn = { txt: String, bgHex: String, onClick: () -> Unit ->
+            Button(this).apply {
+                text = txt
+                textSize = 10f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                setPadding((6 * density).toInt(), 0, (6 * density).toInt(), 0)
+                background = GradientDrawable().apply {
+                    cornerRadius = 4 * density
+                    setColor(Color.parseColor(bgHex))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    (28 * density).toInt()
+                ).apply {
+                    rightMargin = (4 * density).toInt()
+                }
+                setOnClickListener { onClick() }
+            }
+        }
+
+        clipboardBar.addView(makeMiniBtn("📖 ပြန်မည်", "#0284C7") { translateClipboard() })
+        clipboardBar.addView(makeMiniBtn("🔊 ဖတ်ပြ", "#059669") { speakClipboard() })
+        clipboardBar.addView(makeMiniBtn("📋 Paste", "#4F46E5") { pasteClipboard() })
+        clipboardBar.addView(makeMiniBtn("✕", "#475569") { clipboardBar.visibility = View.GONE })
+
+        container.addView(clipboardBar)
 
         container.addView(
             buildRow(
@@ -280,6 +392,55 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
         return container
+    }
+
+    private fun translateClipboard() {
+        if (lastClipboardContent.isBlank()) return
+        Toast.makeText(this, "ဘာသာပြန်နေပါသည်...", Toast.LENGTH_SHORT).show()
+        backgroundExecutor.execute {
+            val translated = translateText(lastClipboardContent, translateTarget)
+            mainHandler.post {
+                if (!translated.isNullOrBlank()) {
+                    clipboardText.text = "📖: $translated"
+                } else {
+                    Toast.makeText(this, "ဘာသာပြန်မရပါ", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun speakClipboard() {
+        if (lastClipboardContent.isBlank()) return
+        if (!isTtsReady || textToSpeech == null) {
+            Toast.makeText(this, "အသံစနစ် မအားသေးပါ", Toast.LENGTH_SHORT).show()
+            return
+        }
+        backgroundExecutor.execute {
+            val textToSpeak = lastClipboardContent
+            val isThai = textToSpeak.any { it in '\u0E00'..'\u0E7F' }
+            val isMy = textToSpeak.any { it in '\u1000'..'\u109F' }
+
+            val loc = when {
+                isThai -> Locale("th", "TH")
+                isMy -> Locale("my", "MM")
+                else -> Locale.US
+            }
+
+            mainHandler.post {
+                try {
+                    textToSpeech?.language = loc
+                    textToSpeech?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "clipboard_tts")
+                    Toast.makeText(this, "ဖတ်ပြနေပါသည်... 🔊", Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun pasteClipboard() {
+        val ic = currentInputConnection ?: return
+        if (lastClipboardContent.isNotEmpty()) {
+            ic.commitText(lastClipboardContent, 1)
+        }
     }
 
     private fun topToolbarRow(): List<KeyModel> {
@@ -517,7 +678,6 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
-        // ၁။ သဝေထိုး "ေ" (သိုမဟုတ် \u1031) ကို ရိုက်လိုက်ချိန်
         if (rawChar == "ေ" || rawChar == "\u1031") {
             if (eVowelMode == "E_FIRST") {
                 ic.commitText("\u1031", 1)
@@ -526,7 +686,6 @@ class MyanmarKeyboardService : InputMethodService() {
             }
 
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
-            // ရှေ့မှာ ဗျည်း ရှိပြီးသားဆိုရင် (ဥပမာ: "မ" ရှိနေရင် "မေ" ဖြစ်အောင် တွဲပေးမယ်)
             if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(prev1 + "\u1031", 1)
@@ -534,22 +693,19 @@ class MyanmarKeyboardService : InputMethodService() {
                 return
             }
 
-            // ရှေ့မှာ ဗျည်း မရှိသေးရင် "ေ" ကို အရင်မပြဘဲ ဗျည်းစောင့်တဲ့အခြေအနေ (pending) သို့ ပြောင်းမယ်
             pendingEVowel = true
             return
         }
 
-        // ၂။ "ေ" ကို အရင်နှိပ်ထားပြီးမှ ဗျည်းရိုက်လာချိန် (ဥပမာ: ေ နှိပ်ပြီးမှ မ ရိုက်ရင် -> မေ)
         if (pendingEVowel && eVowelMode != "E_FIRST" && rawChar.matches(CONSONANT_REGEX)) {
             pendingEVowel = false
             ic.commitText(rawChar + "\u1031", 1)
             return
         }
 
-        // Space သို့မဟုတ် တခြားစာလုံးရိုက်ရင် pending ကို reset လုပ်မယ်
         if (!rawChar.matches(MEDIAL_REGEX) && !rawChar.matches(VOWEL_REGEX) && rawChar != "ေ" && rawChar != "\u1031") {
             if (pendingEVowel) {
-                ic.commitText("\u1031", 1) // ဗျည်းမလာဘဲ တခြားစာလုံးလာရင် "ေ" ကို ချပေးလိုက်မယ်
+                ic.commitText("\u1031", 1)
                 pendingEVowel = false
             }
         }
@@ -710,7 +866,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val beforeLen = before.length
         val afterLen = after.length
 
-        Thread {
+        backgroundExecutor.execute {
             val translated = translateText(fullText, translateTarget)
             mainHandler.post {
                 val liveIc = currentInputConnection ?: return@post
@@ -728,7 +884,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     ).show()
                 }
             }
-        }.start()
+        }
     }
 
     private fun translateText(text: String, targetLang: String): String? {
@@ -749,8 +905,8 @@ class MyanmarKeyboardService : InputMethodService() {
                 val url = URL(urlStr)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 8000
-                    readTimeout = 8000
+                    connectTimeout = 5000
+                    readTimeout = 5000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                 }
 
@@ -922,6 +1078,11 @@ class MyanmarKeyboardService : InputMethodService() {
             speechRecognizer?.destroy()
         } catch (_: Exception) {
         }
+        try {
+            textToSpeech?.stop()
+            textToSpeech?.shutdown()
+        } catch (_: Exception) {}
+        backgroundExecutor.shutdown()
         instance = null
     }
 }
