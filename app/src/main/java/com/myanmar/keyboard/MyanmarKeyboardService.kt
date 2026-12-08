@@ -83,6 +83,9 @@ class MyanmarKeyboardService : InputMethodService() {
     private var isShift = false
     private var isListening = false
 
+    // "ေ" ရိုက်ပြီး နောက်မှ ဗျည်းရိုက်ရင် ကူးပြောင်းပေးဖို့ variable
+    private var pendingEVowel = false
+
     private var speechRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var isDeletingHeld = false
@@ -514,19 +517,41 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
+        // ၁။ သဝေထိုး "ေ" (သိုမဟုတ် \u1031) ကို ရိုက်လိုက်ချိန်
         if (rawChar == "ေ" || rawChar == "\u1031") {
             if (eVowelMode == "E_FIRST") {
                 ic.commitText("\u1031", 1)
+                pendingEVowel = false
                 return
             }
+
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+            // ရှေ့မှာ ဗျည်း ရှိပြီးသားဆိုရင် (ဥပမာ: "မ" ရှိနေရင် "မေ" ဖြစ်အောင် တွဲပေးမယ်)
             if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
                 ic.deleteSurroundingText(1, 0)
                 ic.commitText(prev1 + "\u1031", 1)
+                pendingEVowel = false
                 return
             }
-            ic.commitText("\u1031", 1)
+
+            // ရှေ့မှာ ဗျည်း မရှိသေးရင် "ေ" ကို အရင်မပြဘဲ ဗျည်းစောင့်တဲ့အခြေအနေ (pending) သို့ ပြောင်းမယ်
+            pendingEVowel = true
             return
+        }
+
+        // ၂။ "ေ" ကို အရင်နှိပ်ထားပြီးမှ ဗျည်းရိုက်လာချိန် (ဥပမာ: ေ နှိပ်ပြီးမှ မ ရိုက်ရင် -> မေ)
+        if (pendingEVowel && eVowelMode != "E_FIRST" && rawChar.matches(CONSONANT_REGEX)) {
+            pendingEVowel = false
+            ic.commitText(rawChar + "\u1031", 1)
+            return
+        }
+
+        // Space သို့မဟုတ် တခြားစာလုံးရိုက်ရင် pending ကို reset လုပ်မယ်
+        if (!rawChar.matches(MEDIAL_REGEX) && !rawChar.matches(VOWEL_REGEX) && rawChar != "ေ" && rawChar != "\u1031") {
+            if (pendingEVowel) {
+                ic.commitText("\u1031", 1) // ဗျည်းမလာဘဲ တခြားစာလုံးလာရင် "ေ" ကို ချပေးလိုက်မယ်
+                pendingEVowel = false
+            }
         }
 
         if (rawChar.matches(MEDIAL_REGEX)) {
@@ -548,16 +573,31 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun onKey(key: KeyModel) {
         val ic = currentInputConnection ?: return
         when (key.action) {
-            KeyAction.BACKSPACE -> ic.deleteSurroundingText(1, 0)
+            KeyAction.BACKSPACE -> {
+                pendingEVowel = false
+                ic.deleteSurroundingText(1, 0)
+            }
 
             KeyAction.SHIFT -> {
                 isShift = !isShift
                 refresh()
             }
 
-            KeyAction.SPACE -> ic.commitText(" ", 1)
+            KeyAction.SPACE -> {
+                if (pendingEVowel) {
+                    ic.commitText("\u1031", 1)
+                    pendingEVowel = false
+                }
+                ic.commitText(" ", 1)
+            }
 
-            KeyAction.ENTER -> ic.commitText("\n", 1)
+            KeyAction.ENTER -> {
+                if (pendingEVowel) {
+                    ic.commitText("\u1031", 1)
+                    pendingEVowel = false
+                }
+                ic.commitText("\n", 1)
+            }
 
             KeyAction.SWITCH_TO_NUMBERS -> {
                 mode = Mode.NUMBERS
@@ -579,7 +619,13 @@ class MyanmarKeyboardService : InputMethodService() {
                 refresh()
             }
 
-            KeyAction.SWITCH_LANGUAGE -> cycleInputLanguage()
+            KeyAction.SWITCH_LANGUAGE -> {
+                if (pendingEVowel) {
+                    ic.commitText("\u1031", 1)
+                    pendingEVowel = false
+                }
+                cycleInputLanguage()
+            }
 
             KeyAction.VOICE -> toggleVoiceListening()
 
@@ -591,6 +637,10 @@ class MyanmarKeyboardService : InputMethodService() {
             }
 
             KeyAction.SEND -> {
+                if (pendingEVowel) {
+                    ic.commitText("\u1031", 1)
+                    pendingEVowel = false
+                }
                 val info = currentInputEditorInfo
                 val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
                     ?: EditorInfo.IME_ACTION_UNSPECIFIED
@@ -612,6 +662,10 @@ class MyanmarKeyboardService : InputMethodService() {
                 if (currentLang == InputLang.MYANMAR && mode == Mode.LETTERS && output.length == 1) {
                     commitMyanmarChar(output)
                 } else {
+                    if (pendingEVowel) {
+                        ic.commitText("\u1031", 1)
+                        pendingEVowel = false
+                    }
                     ic.commitText(output, 1)
                 }
 
