@@ -3,11 +3,9 @@ package com.myanmar.keyboard
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,8 +25,6 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.util.Locale
-import java.util.concurrent.Executors
 
 class MyanmarKeyboardService : InputMethodService() {
 
@@ -86,13 +82,12 @@ class MyanmarKeyboardService : InputMethodService() {
     private var currentLang = InputLang.MYANMAR
     private var isShift = false
     private var isListening = false
-    private var micVolumeLevel = 0f
 
+    // "ေ" ရိုက်ပြီး နောက်မှ ဗျည်းရိုက်ရင် ကူးပြောင်းပေးဖို့ variable
     private var pendingEVowel = false
 
     private var speechRecognizer: SpeechRecognizer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private var isDeletingHeld = false
 
     private val repeatDeleteRunnable = object : Runnable {
@@ -198,12 +193,10 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun buildKeyboard(): View {
         val palette = paletteFor(currentTheme)
-        val density = resources.displayMetrics.density
-
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.keyboardBg)
-            val bottomPad = (6 * density).toInt()
+            val bottomPad = (6 * resources.displayMetrics.density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
 
@@ -294,56 +287,62 @@ class MyanmarKeyboardService : InputMethodService() {
         val isEngVoice = voiceLanguage.startsWith("en", ignoreCase = true)
 
         if (isListening) {
-            val waveIcon = when {
-                micVolumeLevel > 6f -> "● 🎙️ ▅▇▆▅"
-                micVolumeLevel > 3f -> "● 🎙️ ▄▅▄▃"
-                else -> "● 🎙️ ▃▂▃ "
-            }
             val stopText = when {
-                isThaiVoice -> "$waveIcon ฟังอยู่... [หยุด]"
-                isEngVoice -> "$waveIcon Listening... [Stop]"
-                else -> "$waveIcon နားထောင်နေသည်... [ရပ်ရန်]"
+                isThaiVoice -> "⏹ หยุด"
+                isEngVoice -> "⏹ Stop"
+                else -> "⏹ ရပ်မည်"
+            }
+            val sendText = when {
+                isThaiVoice -> "➤ ส่ง"
+                isEngVoice -> "➤ Send"
+                else -> "➤ ပို့မည်"
             }
             return listOf(
-                KeyModel(stopText, action = KeyAction.VOICE, flexWeight = 1.0f)
+                KeyModel(stopText, action = KeyAction.VOICE, flexWeight = 1.5f),
+                KeyModel(sendText, action = KeyAction.SEND, flexWeight = 1.5f)
             )
         }
 
         val kbLabel = when {
             isThaiVoice -> "🌐 แป้น"
             isEngVoice -> "🌐 KB"
-            else -> "🌐 KB"
+            else -> "🌐 ကီးဘုတ်"
         }
 
         val voiceLabel = when {
-            isThaiVoice -> "🎙️ ไทย"
-            isEngVoice -> "🎙️ Eng"
-            else -> "🎙️ မြန်"
+            isThaiVoice -> "🎙️ 🇹🇭 ไทย"
+            isEngVoice -> "🎙️ 🇺🇸 Eng"
+            else -> "🎙️ 🇲🇲 မြန်မာ"
         }
 
         val translateLabel = when {
             isThaiVoice -> when (translateTarget) {
-                "my" -> "🌍 พม่า"
-                "en" -> "🌍 Eng"
-                else -> "🌍 ไทย"
+                "my" -> "🌍 แปลพม่า"
+                "en" -> "🌍 แปล Eng"
+                else -> "🌍 แปลไทย"
             }
             isEngVoice -> when (translateTarget) {
-                "th" -> "🌍 Thai"
-                "my" -> "🌍 MM"
-                else -> "🌍 EN"
+                "th" -> "🌍 To Thai"
+                "my" -> "🌍 To MM"
+                else -> "🌍 To EN"
             }
             else -> when (translateTarget) {
-                "th" -> "🌍 ထိုင်း"
-                "en" -> "🌍 Eng"
-                else -> "🌍 မြန်"
+                "th" -> "🌍 ထိုင်းပြန်"
+                "en" -> "🌍 Engပြန်"
+                else -> "🌍 မြန်မာပြန်"
             }
         }
 
+        val emojiLabel = when {
+            isThaiVoice -> "😊 อิโมจิ"
+            else -> "😊 Emoji"
+        }
+
         return listOf(
-            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.0f),
-            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.1f),
-            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.1f),
-            KeyModel("😊", action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 0.8f)
+            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.1f),
+            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.25f),
+            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.25f),
+            KeyModel(emojiLabel, action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 1.1f)
         )
     }
 
@@ -427,7 +426,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val rowPaddingPx = (4 * density).toInt()
         val keyHeightPx = (customHeightDp * density).toInt()
         val marginPx = (2 * density).toInt()
-        val horizontalPad = if (isToolbar) (1 * density).toInt() else (2 * density).toInt()
+        val horizontalPad = if (isToolbar) (2 * density).toInt() else (2 * density).toInt()
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -438,34 +437,18 @@ class MyanmarKeyboardService : InputMethodService() {
             val isSpecial = key.action != KeyAction.NONE
             val btn = Button(this).apply {
                 text = key.label
-
                 textSize = customTextSize
-                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
-                        21f
-                    } else if (key.label.length <= 2) {
-                        17f
-                    } else {
-                        13.5f
-                    }
-
+                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) 19f else 14f
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                typeface = Typeface.DEFAULT_BOLD
-
                 background = if (isSpecial) {
-                    if (key.action == KeyAction.VOICE && isListening) {
-                        createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"))
-                    } else {
-                        createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
-                    }
+                    createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
                 } else {
                     createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
                 }
-                setTextColor(if (isSpecial) {
-                    if (key.action == KeyAction.VOICE && isListening) Color.WHITE else palette.keySpecialText
-                } else palette.keyText)
+                setTextColor(if (isSpecial) palette.keySpecialText else palette.keyText)
             }
 
             val params = LinearLayout.LayoutParams(0, keyHeightPx, key.flexWeight).apply {
@@ -525,48 +508,50 @@ class MyanmarKeyboardService : InputMethodService() {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             @Suppress("DEPRECATION")
             vibrator?.vibrate(15)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
-    // --- FIXED: pending "ေ" vowel sign can never be silently dropped anymore ---
+    // ---------- Myanmar Unicode ordering rules ----------
+
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
 
-        if (rawChar == "ေ" || rawChar == "ေ") {
+        // ၁။ သဝေထိုး "ေ" (သိုမဟုတ် \u1031) ကို ရိုက်လိုက်ချိန်
+        if (rawChar == "ေ" || rawChar == "\u1031") {
             if (eVowelMode == "E_FIRST") {
-                ic.commitText("ေ", 1)
+                ic.commitText("\u1031", 1)
                 pendingEVowel = false
                 return
             }
 
             val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
-            if (prev1.isNotEmpty() && (prev1.matches(CONSONANT_REGEX) || prev1.matches(MEDIAL_REGEX))) {
-                // Consonant (or consonant+medial) already typed — normal in-order case.
-                // Commit the vowel sign directly, no reordering needed.
-                ic.commitText("ေ", 1)
+            // ရှေ့မှာ ဗျည်း ရှိပြီးသားဆိုရင် (ဥပမာ: "မ" ရှိနေရင် "မေ" ဖြစ်အောင် တွဲပေးမယ်)
+            if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(prev1 + "\u1031", 1)
                 pendingEVowel = false
                 return
             }
 
-            // Nothing typed yet for this syllable — wait for the consonant that
-            // should come next, so it can be stored in the correct order.
+            // ရှေ့မှာ ဗျည်း မရှိသေးရင် "ေ" ကို အရင်မပြဘဲ ဗျည်းစောင့်တဲ့အခြေအနေ (pending) သို့ ပြောင်းမယ်
             pendingEVowel = true
             return
         }
 
-        if (pendingEVowel) {
-            // A pending vowel sign is waiting — never let it silently disappear,
-            // no matter what the next character turns out to be.
+        // ၂။ "ေ" ကို အရင်နှိပ်ထားပြီးမှ ဗျည်းရိုက်လာချိန် (ဥပမာ: ေ နှိပ်ပြီးမှ မ ရိုက်ရင် -> မေ)
+        if (pendingEVowel && eVowelMode != "E_FIRST" && rawChar.matches(CONSONANT_REGEX)) {
             pendingEVowel = false
-            if (rawChar.matches(CONSONANT_REGEX)) {
-                // Correct Unicode order: consonant first, then the vowel sign.
-                ic.commitText(rawChar + "ေ", 1)
-            } else {
-                // Not a consonant — flush the vowel sign first, then this character.
-                ic.commitText("ေ", 1)
-                ic.commitText(rawChar, 1)
-            }
+            ic.commitText(rawChar + "\u1031", 1)
             return
+        }
+
+        // Space သို့မဟုတ် တခြားစာလုံးရိုက်ရင် pending ကို reset လုပ်မယ်
+        if (!rawChar.matches(MEDIAL_REGEX) && !rawChar.matches(VOWEL_REGEX) && rawChar != "ေ" && rawChar != "\u1031") {
+            if (pendingEVowel) {
+                ic.commitText("\u1031", 1) // ဗျည်းမလာဘဲ တခြားစာလုံးလာရင် "ေ" ကို ချပေးလိုက်မယ်
+                pendingEVowel = false
+            }
         }
 
         if (rawChar.matches(MEDIAL_REGEX)) {
@@ -587,7 +572,6 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun onKey(key: KeyModel) {
         val ic = currentInputConnection ?: return
-
         when (key.action) {
             KeyAction.BACKSPACE -> {
                 pendingEVowel = false
@@ -601,7 +585,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SPACE -> {
                 if (pendingEVowel) {
-                    ic.commitText("ေ", 1)
+                    ic.commitText("\u1031", 1)
                     pendingEVowel = false
                 }
                 ic.commitText(" ", 1)
@@ -609,7 +593,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.ENTER -> {
                 if (pendingEVowel) {
-                    ic.commitText("ေ", 1)
+                    ic.commitText("\u1031", 1)
                     pendingEVowel = false
                 }
                 ic.commitText("\n", 1)
@@ -637,7 +621,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SWITCH_LANGUAGE -> {
                 if (pendingEVowel) {
-                    ic.commitText("ေ", 1)
+                    ic.commitText("\u1031", 1)
                     pendingEVowel = false
                 }
                 cycleInputLanguage()
@@ -654,7 +638,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SEND -> {
                 if (pendingEVowel) {
-                    ic.commitText("ေ", 1)
+                    ic.commitText("\u1031", 1)
                     pendingEVowel = false
                 }
                 val info = currentInputEditorInfo
@@ -679,7 +663,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     commitMyanmarChar(output)
                 } else {
                     if (pendingEVowel) {
-                        ic.commitText("ေ", 1)
+                        ic.commitText("\u1031", 1)
                         pendingEVowel = false
                     }
                     ic.commitText(output, 1)
@@ -692,6 +676,8 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
     }
+
+    // ---------- Translate feature ----------
 
     private fun cycleTranslateTarget() {
         translateTarget = when (translateTarget) {
@@ -724,7 +710,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val beforeLen = before.length
         val afterLen = after.length
 
-        backgroundExecutor.execute {
+        Thread {
             val translated = translateText(fullText, translateTarget)
             mainHandler.post {
                 val liveIc = currentInputConnection ?: return@post
@@ -742,7 +728,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     ).show()
                 }
             }
-        }
+        }.start()
     }
 
     private fun translateText(text: String, targetLang: String): String? {
@@ -763,8 +749,8 @@ class MyanmarKeyboardService : InputMethodService() {
                 val url = URL(urlStr)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 5000
-                    readTimeout = 5000
+                    connectTimeout = 8000
+                    readTimeout = 8000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                 }
 
@@ -802,6 +788,8 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
+    // ---------- Voice typing feature ----------
+
     private fun cycleVoiceLanguage() {
         voiceLanguage = when (voiceLanguage) {
             "my-MM" -> "en-US"
@@ -835,19 +823,18 @@ class MyanmarKeyboardService : InputMethodService() {
             return
         }
         isListening = true
-        micVolumeLevel = 0f
         refresh()
         launchRecognition()
     }
 
     private fun stopVoiceListening() {
         isListening = false
-        micVolumeLevel = 0f
         mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.stopListening()
             speechRecognizer?.destroy()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
         speechRecognizer = null
         refresh()
     }
@@ -856,32 +843,20 @@ class MyanmarKeyboardService : InputMethodService() {
         if (!isListening) return
         try {
             speechRecognizer?.destroy()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-            }
-            putExtra("android.speech.extra.DICTATION_MODE", true)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2000L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         }
 
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {}
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {
-                if (!isListening) return
-                micVolumeLevel = rmsdB.coerceIn(0f, 10f)
-                mainHandler.post {
-                    refresh()
-                }
-            }
+            override fun onRmsChanged(rmsdB: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
 
@@ -896,10 +871,12 @@ class MyanmarKeyboardService : InputMethodService() {
                         ).show()
                         stopVoiceListening()
                     }
+
                     SpeechRecognizer.ERROR_NO_MATCH,
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                         mainHandler.postDelayed({ launchRecognition() }, 200)
                     }
+
                     else -> {
                         mainHandler.postDelayed({ launchRecognition() }, 900)
                     }
@@ -917,13 +894,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 }
             }
 
-            override fun onPartialResults(partialResults: Bundle?) {
-                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = matches?.firstOrNull()
-                if (!text.isNullOrBlank()) {
-                    currentInputConnection?.setComposingText(text, 1)
-                }
-            }
+            override fun onPartialResults(partialResults: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
 
@@ -949,8 +920,8 @@ class MyanmarKeyboardService : InputMethodService() {
         mainHandler.removeCallbacksAndMessages(null)
         try {
             speechRecognizer?.destroy()
-        } catch (_: Exception) {}
-        backgroundExecutor.shutdown()
+        } catch (_: Exception) {
+        }
         instance = null
     }
 }
