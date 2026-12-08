@@ -25,6 +25,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -355,7 +356,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 topToolbarRow(),
                 palette,
                 customHeightDp = 42,
-                customTextSize = 11.5f,
+                customTextSize = 12f,
                 isToolbar = true
             )
         )
@@ -634,21 +635,21 @@ class MyanmarKeyboardService : InputMethodService() {
             val btn = Button(this).apply {
                 text = key.label
                 
-                // --- စာလုံးအရွယ်အစားကို ဖုန်းမျက်နှာပြင်မှာ ရှင်းရှင်းလင်းလင်းနှင့် အနေတော် ဝင်ဆံ့အောင် သတ်မှတ်ခြင်း ---
+                // ပုဂံကီးဘုတ်လို စာလုံးအကြီးကြီးနဲ့ မျက်စိထဲ ရှင်းလင်းပြတ်သားစေရန်
                 textSize = customTextSize
                     ?: if (key.label.length == 1 && key.action == KeyAction.NONE) {
-                        20f // ဗျည်း/သရ တစ်လုံးတည်းကို ရှင်းရှင်းလင်းလင်း ၂၀f
+                        22f // ဗျည်း/သရများကို ၂၂f အထိ ကြီးကြီး၊ ရှင်းရှင်းပြခြင်း
                     } else if (key.label.length <= 2) {
-                        16.5f
+                        18f
                     } else {
-                        13.5f // Function keys များကို စာလုံးမပြတ်အောင် ၁၃.၅f
+                        14f
                     }
                 
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                typeface = Typeface.DEFAULT_BOLD // ပုဂံကီးဘုတ်ကဲ့သို့ bold font ထားရှိခြင်း
+                typeface = Typeface.DEFAULT_BOLD // Bagan Keyboard ကဲ့သို့ Bold စာလုံး
 
                 background = if (isSpecial) {
                     if (key.action == KeyAction.VOICE && isListening) {
