@@ -25,7 +25,6 @@ object MyanmarLayout {
         KeyModel("ည", "ည"), KeyModel("ာ", "ာ"), KeyModel("၊", "၊"), KeyModel("။", "။"), KeyModel("/", "/")
     )
 
-
     // --- ၂။ မြန်မာစာလုံး (Shift View) ---
     val lettersRow1Shift = listOf(
         KeyModel("ဍ", "ဍ"), KeyModel("ဋ", "ဋ"), KeyModel("ဏ", "ဏ"), KeyModel("ဃ", "ဃ"), KeyModel("ဠ", "ဠ"),
@@ -48,7 +47,6 @@ object MyanmarLayout {
         KeyModel("္", "္"), KeyModel("၌", "၌"), KeyModel("၍", "၍"), KeyModel("၎", "၎"), KeyModel("၏", "၏"),
         KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဪ", "ဪ"), KeyModel("ဩ", "ဩ")
     )
-
 
     // --- ၃။ ထိုင်းကီးဘုတ် (Thai Layout) ---
     val thaiNumbersRow1 = listOf(
@@ -91,7 +89,6 @@ object MyanmarLayout {
         KeyModel("ึ", "ึ"), KeyModel("ื", "ื"), KeyModel("ภ", "ภ"), KeyModel("ถ", "ถ"), KeyModel("ผ", "ผ")
     )
 
-
     // --- ၄။ အင်္ဂလိပ်ကီးဘုတ် (English Layout) ---
     val englishNumbersRow1 = listOf(
         KeyModel("1", "1"), KeyModel("2", "2"), KeyModel("3", "3"), KeyModel("4", "4"), KeyModel("5", "5"),
@@ -112,7 +109,6 @@ object MyanmarLayout {
         KeyModel("z", "z"), KeyModel("x", "x"), KeyModel("c", "c"), KeyModel("v", "v"), KeyModel("b", "b"),
         KeyModel("n", "n"), KeyModel("m", "m")
     )
-
 
     // --- ၅။ ဂဏန်းများနှင့် သင်္ကေတများ (Numbers & Symbols View) ---
     val numbersRow1 = listOf(
@@ -142,7 +138,6 @@ object MyanmarLayout {
     val symbolsRow3 = listOf(
         KeyModel(".", "."), KeyModel(",", ","), KeyModel("?", "?"), KeyModel("!", "!"), KeyModel("'", "'")
     )
-
 
     // --- ၆။ အီမိုဂျီ (Emoji View) ---
     val emojiRow1 = listOf(
