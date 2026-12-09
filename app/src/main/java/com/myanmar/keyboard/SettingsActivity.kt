@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -469,8 +468,8 @@ class SettingsActivity : AppCompatActivity() {
 
         val micGranted = ContextCompat.checkSelfPermission(
             this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
+            android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
         statusTextView.text =
             "Enabled: ${if (isEnabled) "Yes" else "No"}  |  Selected: ${if (isSelected) "Yes" else "No"}  |  Mic: ${if (micGranted) "Granted" else "Off"}"
@@ -478,7 +477,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun requestVoicePermission() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            == PackageManager.PERMISSION_GRANTED
+            == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             Toast.makeText(this, "Voice Typing ဖွင့်ပြီးသားပါ", Toast.LENGTH_SHORT).show()
             updateKeyboardStatus()
@@ -501,7 +500,7 @@ class SettingsActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == recordAudioRequestCode) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(this, "Voice Typing ဖွင့်ပြီးပါပြီ 🎤", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "ခွင့်ပြုချက် မရရှိပါ", Toast.LENGTH_SHORT).show()
