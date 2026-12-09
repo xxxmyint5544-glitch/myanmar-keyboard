@@ -24,7 +24,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -99,11 +98,9 @@ class MyanmarKeyboardService : InputMethodService() {
     private val backgroundExecutor = Executors.newSingleThreadExecutor()
     private var isDeletingHeld = false
 
-    // Text-To-Speech for reading aloud
     private var textToSpeech: TextToSpeech? = null
     private var isTtsReady = false
 
-    // Clipboard Read Bar UI components
     private lateinit var clipboardBar: LinearLayout
     private lateinit var clipboardText: TextView
     private var lastClipboardContent = ""
@@ -263,7 +260,6 @@ class MyanmarKeyboardService : InputMethodService() {
             setPadding(0, 0, 0, bottomPad)
         }
 
-        // ---------- Clipboard Reader Bar ----------
         clipboardBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.parseColor("#1E293B"))
@@ -587,7 +583,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val rowPaddingPx = (4 * density).toInt()
         val keyHeightPx = (customHeightDp * density).toInt()
         val marginPx = (2 * density).toInt()
-        val horizontalPad = if (isToolbar) (2 * density).toInt() else (2 * density).toInt()
+        val horizontalPad = (1 * density).toInt()
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -596,20 +592,34 @@ class MyanmarKeyboardService : InputMethodService() {
 
         for (key in keys) {
             val isSpecial = key.action != KeyAction.NONE
+            val isStopOrSend = isListening && (key.action == KeyAction.VOICE || key.action == KeyAction.SEND)
+
             val btn = Button(this).apply {
                 text = key.label
                 textSize = customTextSize
-                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) 19f else 14f
+                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) 18.5f else 12.5f
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                background = if (isSpecial) {
-                    createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
-                } else {
-                    createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
+                typeface = Typeface.DEFAULT_BOLD
+                background = when {
+                    key.action == KeyAction.VOICE && isListening ->
+                        createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"))
+                    key.action == KeyAction.SEND && isListening ->
+                        createKeyDrawable(Color.parseColor("#047857"), Color.parseColor("#065F46"), Color.parseColor("#059669"))
+                    isSpecial ->
+                        createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
+                    else ->
+                        createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
                 }
-                setTextColor(if (isSpecial) palette.keySpecialText else palette.keyText)
+                setTextColor(
+                    when {
+                        isStopOrSend -> Color.WHITE
+                        isSpecial -> palette.keySpecialText
+                        else -> palette.keyText
+                    }
+                )
             }
 
             val params = LinearLayout.LayoutParams(0, keyHeightPx, key.flexWeight).apply {
@@ -672,8 +682,6 @@ class MyanmarKeyboardService : InputMethodService() {
         } catch (_: Exception) {
         }
     }
-
-    // ---------- Myanmar Unicode ordering rules ----------
 
     private fun commitMyanmarChar(rawChar: String) {
         val ic = currentInputConnection ?: return
@@ -833,8 +841,6 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
-    // ---------- Translate feature ----------
-
     private fun cycleTranslateTarget() {
         translateTarget = when (translateTarget) {
             "th" -> "en"
@@ -943,8 +949,6 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
     }
-
-    // ---------- Voice typing feature ----------
 
     private fun cycleVoiceLanguage() {
         voiceLanguage = when (voiceLanguage) {
