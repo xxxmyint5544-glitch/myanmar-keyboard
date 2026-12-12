@@ -1,16 +1,15 @@
 package com.myanmar.keyboard
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.inputmethodservice.InputMethodService
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -27,10 +26,10 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
@@ -48,7 +47,6 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private data class ThemePalette(
         val keyboardBg: Int,
-        val wallpaperTint: Int,
         val keyNormal: Int,
         val keyNormalPressed: Int,
         val keySpecial: Int,
@@ -95,6 +93,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private var currentLang = InputLang.MYANMAR
     private var isShift = false
     private var isListening = false
+    private var hasCommittedVoiceResult = false
 
     private var pendingEVowel = false
 
@@ -201,93 +200,54 @@ class MyanmarKeyboardService : InputMethodService() {
         return when (theme) {
             KeyboardTheme.CLASSIC_DARK -> ThemePalette(
                 keyboardBg = Color.parseColor("#141821"),
-                wallpaperTint = Color.parseColor("#660B172A"),
                 keyNormal = Color.parseColor("#252B38"),
                 keyNormalPressed = Color.parseColor("#3A4357"),
                 keySpecial = Color.parseColor("#1D222D"),
                 keySpecialPressed = Color.parseColor("#2E3647"),
                 keyText = Color.parseColor("#F5F7FA"),
                 keySpecialText = Color.parseColor("#93C5FD"),
-                strokeColor = Color.parseColor("#3B82F6")
+                strokeColor = Color.parseColor("#2F3748")
             )
             KeyboardTheme.MYANMAR_GOLD -> ThemePalette(
                 keyboardBg = Color.parseColor("#1F1610"),
-                wallpaperTint = Color.parseColor("#66291709"),
                 keyNormal = Color.parseColor("#36261B"),
                 keyNormalPressed = Color.parseColor("#523928"),
                 keySpecial = Color.parseColor("#2A1D14"),
                 keySpecialPressed = Color.parseColor("#422E20"),
                 keyText = Color.parseColor("#FFF8EB"),
                 keySpecialText = Color.parseColor("#FBBF24"),
-                strokeColor = Color.parseColor("#F59E0B")
+                strokeColor = Color.parseColor("#4A3425")
             )
             KeyboardTheme.THAI_BLUE -> ThemePalette(
                 keyboardBg = Color.parseColor("#0F1D2E"),
-                wallpaperTint = Color.parseColor("#66082F49"),
                 keyNormal = Color.parseColor("#1C334F"),
                 keyNormalPressed = Color.parseColor("#2B4D75"),
                 keySpecial = Color.parseColor("#15273D"),
                 keySpecialPressed = Color.parseColor("#223D5E"),
                 keyText = Color.parseColor("#F0F9FF"),
                 keySpecialText = Color.parseColor("#67E8F9"),
-                strokeColor = Color.parseColor("#06B6D4")
+                strokeColor = Color.parseColor("#274569")
             )
         }
     }
 
-    private fun loadWallpaperDrawable(hasWallpaper: Boolean): BitmapDrawable? {
-        if (!hasWallpaper) return null
-        val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val uriStr = prefs.getString(SettingsActivity.KEY_BG_IMAGE_URI, null) ?: return null
-        return try {
-            val uri = Uri.parse(uriStr)
-            contentResolver.openInputStream(uri)?.use { input ->
-                val bmp = BitmapFactory.decodeStream(input) ?: return null
-                BitmapDrawable(resources, bmp)
-            }
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    private fun createKeyDrawable(
-        fillColor: Int,
-        pressedColor: Int,
-        strokeColor: Int,
-        semiTransparent: Boolean
-    ): StateListDrawable {
+    private fun createKeyDrawable(fillColor: Int, pressedColor: Int, strokeColor: Int): StateListDrawable {
         val density = resources.displayMetrics.density
         val radius = 6 * density
         val strokeWidth = (1 * density).toInt().coerceAtLeast(1)
 
-        val alphaFill = if (semiTransparent) {
-            Color.argb(185, Color.red(fillColor), Color.green(fillColor), Color.blue(fillColor))
-        } else {
-            fillColor
-        }
-        val alphaPressed = if (semiTransparent) {
-            Color.argb(225, Color.red(pressedColor), Color.green(pressedColor), Color.blue(pressedColor))
-        } else {
-            pressedColor
-        }
-        val alphaStroke = if (semiTransparent) {
-            Color.argb(170, Color.red(strokeColor), Color.green(strokeColor), Color.blue(strokeColor))
-        } else {
-            strokeColor
-        }
-
         val normalShape = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(alphaFill)
-            setStroke(strokeWidth, alphaStroke)
+            setColor(fillColor)
+            setStroke(strokeWidth, strokeColor)
         }
 
         val pressedShape = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(alphaPressed)
-            setStroke(strokeWidth, alphaStroke)
+            setColor(pressedColor)
+            setStroke(strokeWidth, strokeColor)
         }
 
         return StateListDrawable().apply {
@@ -300,49 +260,16 @@ class MyanmarKeyboardService : InputMethodService() {
         val palette = paletteFor(currentTheme)
         val density = resources.displayMetrics.density
 
-        val prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val hasSavedUri = !prefs.getString(SettingsActivity.KEY_BG_IMAGE_URI, null).isNullOrBlank()
-        val wallpaperDrawable = loadWallpaperDrawable(hasSavedUri)
-        val hasWallpaper = wallpaperDrawable != null
-
-        val rootFrame = FrameLayout(this).apply {
-            if (hasWallpaper) {
-                setBackgroundColor(palette.keyboardBg)
-                val bgLayer = View(this@MyanmarKeyboardService).apply {
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                    background = wallpaperDrawable
-                }
-                addView(bgLayer)
-
-                val colorOverlay = View(this@MyanmarKeyboardService).apply {
-                    layoutParams = FrameLayout.LayoutParams(
-                        FrameLayout.LayoutParams.MATCH_PARENT,
-                        FrameLayout.LayoutParams.MATCH_PARENT
-                    )
-                    setBackgroundColor(palette.wallpaperTint)
-                }
-                addView(colorOverlay)
-            } else {
-                setBackgroundColor(palette.keyboardBg)
-            }
-        }
-
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
+            setBackgroundColor(palette.keyboardBg)
             val bottomPad = (6 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
 
         clipboardBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.parseColor("#CC1E293B"))
+            setBackgroundColor(Color.parseColor("#1E293B"))
             setPadding((8 * density).toInt(), (4 * density).toInt(), (8 * density).toInt(), (4 * density).toInt())
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
@@ -392,7 +319,6 @@ class MyanmarKeyboardService : InputMethodService() {
             buildRow(
                 topToolbarRow(),
                 palette,
-                hasWallpaper = hasWallpaper,
                 customHeightDp = 42,
                 customTextSize = 11.5f,
                 isToolbar = true
@@ -408,11 +334,11 @@ class MyanmarKeyboardService : InputMethodService() {
                         val row3 = if (isShift) MyanmarLayout.lettersRow3Shift else MyanmarLayout.lettersRow3
                         val row4 = if (isShift) MyanmarLayout.lettersRow4Shift else MyanmarLayout.lettersRow4
 
-                        container.addView(buildRow(topRow, palette, hasWallpaper))
-                        container.addView(buildRow(row2, palette, hasWallpaper))
-                        container.addView(buildRow(row3, palette, hasWallpaper))
-                        container.addView(buildRow(shiftRow(row4), palette, hasWallpaper))
-                        container.addView(buildRow(bottomRow(), palette, hasWallpaper))
+                        container.addView(buildRow(topRow, palette))
+                        container.addView(buildRow(row2, palette))
+                        container.addView(buildRow(row3, palette))
+                        container.addView(buildRow(shiftRow(row4), palette))
+                        container.addView(buildRow(bottomRow(), palette))
                     }
 
                     InputLang.THAI -> {
@@ -421,57 +347,54 @@ class MyanmarKeyboardService : InputMethodService() {
                         val row3 = if (isShift) MyanmarLayout.thaiRow3Shift else MyanmarLayout.thaiRow2
                         val row4 = if (isShift) MyanmarLayout.thaiRow4Shift else MyanmarLayout.thaiRow3
 
-                        container.addView(buildRow(topRow, palette, hasWallpaper))
-                        container.addView(buildRow(row2, palette, hasWallpaper))
-                        container.addView(buildRow(row3, palette, hasWallpaper))
-                        container.addView(buildRow(shiftRow(row4), palette, hasWallpaper))
-                        container.addView(buildRow(bottomRow(), palette, hasWallpaper))
+                        container.addView(buildRow(topRow, palette))
+                        container.addView(buildRow(row2, palette))
+                        container.addView(buildRow(row3, palette))
+                        container.addView(buildRow(shiftRow(row4), palette))
+                        container.addView(buildRow(bottomRow(), palette))
                     }
 
                     InputLang.ENGLISH -> {
-                        container.addView(buildRow(MyanmarLayout.englishNumbersRow1, palette, hasWallpaper))
-                        container.addView(buildRow(MyanmarLayout.englishRow1, palette, hasWallpaper))
-                        container.addView(buildRow(MyanmarLayout.englishRow2, palette, hasWallpaper))
-                        container.addView(buildRow(shiftRow(MyanmarLayout.englishRow3), palette, hasWallpaper))
-                        container.addView(buildRow(bottomRow(), palette, hasWallpaper))
+                        container.addView(buildRow(MyanmarLayout.englishNumbersRow1, palette))
+                        container.addView(buildRow(MyanmarLayout.englishRow1, palette))
+                        container.addView(buildRow(MyanmarLayout.englishRow2, palette))
+                        container.addView(buildRow(shiftRow(MyanmarLayout.englishRow3), palette))
+                        container.addView(buildRow(bottomRow(), palette))
                     }
                 }
             }
 
             Mode.NUMBERS -> {
-                container.addView(buildRow(MyanmarLayout.numbersRow1, palette, hasWallpaper))
-                container.addView(buildRow(MyanmarLayout.numbersRow2, palette, hasWallpaper))
-                container.addView(buildRow(symbolSwitchRow(toSymbols = true), palette, hasWallpaper))
-                container.addView(buildRow(bottomRow(), palette, hasWallpaper))
+                container.addView(buildRow(MyanmarLayout.numbersRow1, palette))
+                container.addView(buildRow(MyanmarLayout.numbersRow2, palette))
+                container.addView(buildRow(symbolSwitchRow(toSymbols = true), palette))
+                container.addView(buildRow(bottomRow(), palette))
             }
 
             Mode.SYMBOLS -> {
-                container.addView(buildRow(MyanmarLayout.symbolsRow1, palette, hasWallpaper))
-                container.addView(buildRow(MyanmarLayout.symbolsRow2, palette, hasWallpaper))
-                container.addView(buildRow(symbolSwitchRow(toSymbols = false), palette, hasWallpaper))
-                container.addView(buildRow(bottomRow(), palette, hasWallpaper))
+                container.addView(buildRow(MyanmarLayout.symbolsRow1, palette))
+                container.addView(buildRow(MyanmarLayout.symbolsRow2, palette))
+                container.addView(buildRow(symbolSwitchRow(toSymbols = false), palette))
+                container.addView(buildRow(bottomRow(), palette))
             }
 
             Mode.EMOJI -> {
-                container.addView(buildRow(MyanmarLayout.emojiRow1, palette, hasWallpaper))
-                container.addView(buildRow(MyanmarLayout.emojiRow2, palette, hasWallpaper))
-                container.addView(buildRow(MyanmarLayout.emojiRow3, palette, hasWallpaper))
-                container.addView(buildRow(MyanmarLayout.emojiRow4, palette, hasWallpaper))
+                container.addView(buildRow(MyanmarLayout.emojiRow1, palette))
+                container.addView(buildRow(MyanmarLayout.emojiRow2, palette))
+                container.addView(buildRow(MyanmarLayout.emojiRow3, palette))
+                container.addView(buildRow(MyanmarLayout.emojiRow4, palette))
                 container.addView(
                     buildRow(
                         listOf(
                             KeyModel("ABC", action = KeyAction.SWITCH_TO_LETTERS, flexWeight = 2f),
                             KeyModel("⌫", action = KeyAction.BACKSPACE, flexWeight = 1.5f)
                         ),
-                        palette,
-                        hasWallpaper
+                        palette
                     )
                 )
             }
         }
-
-        rootFrame.addView(container)
-        return rootFrame
+        return container
     }
 
     private fun translateClipboard() {
@@ -659,7 +582,6 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        hasWallpaper: Boolean = false,
         customHeightDp: Int = 46,
         customTextSize: Float? = null,
         isToolbar: Boolean = false
@@ -690,13 +612,13 @@ class MyanmarKeyboardService : InputMethodService() {
                 typeface = Typeface.DEFAULT_BOLD
                 background = when {
                     key.action == KeyAction.VOICE && isListening ->
-                        createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"), false)
+                        createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"))
                     key.action == KeyAction.SEND && isListening ->
-                        createKeyDrawable(Color.parseColor("#047857"), Color.parseColor("#065F46"), Color.parseColor("#059669"), false)
+                        createKeyDrawable(Color.parseColor("#047857"), Color.parseColor("#065F46"), Color.parseColor("#059669"))
                     isSpecial ->
-                        createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor, hasWallpaper)
+                        createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
                     else ->
-                        createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor, hasWallpaper)
+                        createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
                 }
                 setTextColor(
                     when {
@@ -1063,12 +985,35 @@ class MyanmarKeyboardService : InputMethodService() {
     }
 
     private fun startVoiceListening() {
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "ဒီဖုန်းမှာ အသံဖမ်းစနစ် မရှိပါ", Toast.LENGTH_SHORT).show()
+        val micGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!micGranted) {
+            Toast.makeText(
+                this,
+                "မိုက်ခရိုဖုန်းခွင့်ပြုချက် လိုအပ်ပါသည်။ Settings app ထဲတွင် ENABLE VOICE TYPING ကို နှိပ်ပေးပါ။",
+                Toast.LENGTH_LONG
+            ).show()
+            try {
+                val intent = Intent(this, SettingsActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+            } catch (_: Exception) {}
             return
         }
+
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "ဒီဖုန်းမှာ Google Speech / အသံဖမ်းစနစ် မရှိပါ", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         isListening = true
+        hasCommittedVoiceResult = false
         refresh()
+        Toast.makeText(this, "စကားပြောပါ... 🎙️", Toast.LENGTH_SHORT).show()
         launchRecognition()
     }
 
@@ -1076,7 +1021,11 @@ class MyanmarKeyboardService : InputMethodService() {
         isListening = false
         mainHandler.removeCallbacksAndMessages(null)
         try {
+            currentInputConnection?.finishComposingText()
+        } catch (_: Exception) {}
+        try {
             speechRecognizer?.stopListening()
+            speechRecognizer?.cancel()
             speechRecognizer?.destroy()
         } catch (_: Exception) {
         }
@@ -1091,11 +1040,18 @@ class MyanmarKeyboardService : InputMethodService() {
         } catch (_: Exception) {
         }
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        hasCommittedVoiceResult = false
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            }
         }
 
         speechRecognizer?.setRecognitionListener(object : RecognitionListener {
@@ -1119,27 +1075,44 @@ class MyanmarKeyboardService : InputMethodService() {
 
                     SpeechRecognizer.ERROR_NO_MATCH,
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        mainHandler.postDelayed({ launchRecognition() }, 200)
+                        mainHandler.postDelayed({
+                            if (isListening) launchRecognition()
+                        }, 300)
                     }
 
                     else -> {
-                        mainHandler.postDelayed({ launchRecognition() }, 900)
+                        mainHandler.postDelayed({
+                            if (isListening) launchRecognition()
+                        }, 1000)
                     }
                 }
             }
 
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = matches?.firstOrNull()
-                if (!text.isNullOrBlank()) {
-                    currentInputConnection?.commitText("$text ", 1)
+                val text = matches?.firstOrNull()?.trim()
+                val ic = currentInputConnection
+                if (!text.isNullOrBlank() && ic != null) {
+                    ic.finishComposingText()
+                    ic.commitText("$text ", 1)
+                    hasCommittedVoiceResult = true
                 }
                 if (isListening) {
-                    mainHandler.postDelayed({ launchRecognition() }, 200)
+                    mainHandler.postDelayed({
+                        if (isListening) launchRecognition()
+                    }, 300)
                 }
             }
 
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (!isListening || hasCommittedVoiceResult) return
+                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val text = matches?.firstOrNull()?.trim()
+                if (!text.isNullOrBlank()) {
+                    currentInputConnection?.setComposingText(text, 1)
+                }
+            }
+
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
 
