@@ -1,13 +1,12 @@
 package com.myanmar.keyboard
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -21,7 +20,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -35,32 +33,11 @@ class SettingsActivity : AppCompatActivity() {
         const val KEY_VOICE_LANG = "pref_voice_lang"
         const val KEY_TRANSLATE_TARGET = "pref_translate_target"
         const val KEY_E_VOWEL_MODE = "pref_e_vowel_mode"
-        const val KEY_BG_IMAGE_URI = "bg_image_uri"
         private const val recordAudioRequestCode = 3001
     }
 
     private lateinit var adContainer: FrameLayout
     private lateinit var statusTextView: TextView
-
-    private val pickImageLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val imageUri: Uri? = result.data?.data
-            if (imageUri != null) {
-                try {
-                    contentResolver.takePersistableUriPermission(
-                        imageUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (_: Exception) {}
-
-                prefs().edit().putString(KEY_BG_IMAGE_URI, imageUri.toString()).apply()
-                Toast.makeText(this, "ကီးဘုတ်နောက်ခံပုံ ပြောင်းလဲပြီးပါပြီ 🎨", Toast.LENGTH_SHORT).show()
-                MyanmarKeyboardService.refreshExternal()
-            }
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -186,11 +163,6 @@ class SettingsActivity : AppCompatActivity() {
         }
         content.addView(statusTextView)
 
-        content.addView(buildWallpaperCard())
-        content.addView(View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(12))
-        })
-
         content.addView(buildSettingsCard())
 
         scrollView.addView(content)
@@ -224,75 +196,6 @@ class SettingsActivity : AppCompatActivity() {
             }
             setOnClickListener { onClick() }
         }
-    }
-
-    private fun buildWallpaperCard(): LinearLayout {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = cardDrawable()
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-        }
-
-        card.addView(TextView(this).apply {
-            text = "ကီးဘုတ်နောက်ခံပုံ (Custom Keyboard Wallpaper)"
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#0F172A"))
-            setPadding(0, 0, 0, dp(6))
-        })
-
-        card.addView(TextView(this).apply {
-            text = "ဖုန်းထဲက ကိုယ်နှစ်သက်တဲ့ ဓာတ်ပုံကို ကီးဘုတ်နောက်ခံအဖြစ် ထားရှိနိုင်ပါတယ်"
-            textSize = 12.5f
-            setTextColor(Color.parseColor("#64748B"))
-            setPadding(0, 0, 0, dp(12))
-        })
-
-        val btnRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-
-        val btnPick = Button(this).apply {
-            text = "🖼️ ပုံရွေးမည် (Gallery)"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = primaryButtonDrawable("#0284C7")
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                rightMargin = dp(8)
-            }
-            setOnClickListener {
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
-                    addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                pickImageLauncher.launch(intent)
-            }
-        }
-
-        val btnReset = Button(this).apply {
-            text = "🔄 မူလအတိုင်း ပြန်ထားရန်"
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#475569"))
-            background = optionButtonDrawable(false)
-            setPadding(dp(14), 0, dp(14), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
-            setOnClickListener {
-                prefs().edit().remove(KEY_BG_IMAGE_URI).apply()
-                Toast.makeText(this@SettingsActivity, "နောက်ခံပုံကို မူလအတိုင်း ပြန်ထားပြီးပါပြီ", Toast.LENGTH_SHORT).show()
-                MyanmarKeyboardService.refreshExternal()
-            }
-        }
-
-        btnRow.addView(btnPick)
-        btnRow.addView(btnReset)
-        card.addView(btnRow)
-
-        return card
     }
 
     private fun buildSettingsCard(): LinearLayout {
@@ -468,8 +371,8 @@ class SettingsActivity : AppCompatActivity() {
 
         val micGranted = ContextCompat.checkSelfPermission(
             this,
-            android.Manifest.permission.RECORD_AUDIO
-        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
 
         statusTextView.text =
             "Enabled: ${if (isEnabled) "Yes" else "No"}  |  Selected: ${if (isSelected) "Yes" else "No"}  |  Mic: ${if (micGranted) "Granted" else "Off"}"
@@ -477,7 +380,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun requestVoicePermission() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            == android.content.pm.PackageManager.PERMISSION_GRANTED
+            == PackageManager.PERMISSION_GRANTED
         ) {
             Toast.makeText(this, "Voice Typing ဖွင့်ပြီးသားပါ", Toast.LENGTH_SHORT).show()
             updateKeyboardStatus()
@@ -500,7 +403,7 @@ class SettingsActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == recordAudioRequestCode) {
-            if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(this, "Voice Typing ဖွင့်ပြီးပါပြီ 🎤", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "ခွင့်ပြုချက် မရရှိပါ", Toast.LENGTH_SHORT).show()
