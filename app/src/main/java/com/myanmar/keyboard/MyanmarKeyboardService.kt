@@ -355,10 +355,14 @@ class MyanmarKeyboardService : InputMethodService() {
                     }
 
                     InputLang.ENGLISH -> {
+                        val row1 = if (isShift) MyanmarLayout.englishRow1Shift else MyanmarLayout.englishRow1
+                        val row2 = if (isShift) MyanmarLayout.englishRow2Shift else MyanmarLayout.englishRow2
+                        val row3 = if (isShift) MyanmarLayout.englishRow3Shift else MyanmarLayout.englishRow3
+
                         container.addView(buildRow(MyanmarLayout.englishNumbersRow1, palette))
-                        container.addView(buildRow(MyanmarLayout.englishRow1, palette))
-                        container.addView(buildRow(MyanmarLayout.englishRow2, palette))
-                        container.addView(buildRow(shiftRow(MyanmarLayout.englishRow3), palette))
+                        container.addView(buildRow(row1, palette))
+                        container.addView(buildRow(row2, palette))
+                        container.addView(buildRow(shiftRow(row3), palette))
                         container.addView(buildRow(bottomRow(), palette))
                     }
                 }
