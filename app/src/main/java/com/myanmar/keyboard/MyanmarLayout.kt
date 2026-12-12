@@ -21,7 +21,7 @@ object MyanmarLayout {
 
     val lettersRow4 = listOf(
         KeyModel("ဖ", "ဖ"), KeyModel("ထ", "ထ"), KeyModel("ခ", "ခ"), KeyModel("လ", "လ"), KeyModel("ဘ", "ဘ"),
-        KeyModel("ည", "ည"), KeyModel("ာ", "ာ"), KeyModel("၊", "၊"), KeyModel("။", "။"), KeyModel("/", "/")
+        KeyModel("ည", "ည"), KeyModel("ာ", "ာ"), KeyModel("ါ", "ါ"), KeyModel("၊", "၊"), KeyModel("။", "။")
     )
 
     val lettersRow1Shift = listOf(
