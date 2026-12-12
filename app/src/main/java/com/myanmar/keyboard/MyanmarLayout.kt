@@ -10,7 +10,7 @@ object MyanmarLayout {
     val lettersRow2 = listOf(
         KeyModel("ဆ", "ဆ"), KeyModel("တ", "တ"), KeyModel("န", "န"), KeyModel("မ", "မ"), KeyModel("အ", "အ"),
         KeyModel("ပ", "ပ"), KeyModel("က", "က"), KeyModel("င", "င"), KeyModel("သ", "သ"), KeyModel("စ", "စ"),
-        KeyModel("ဟ", "ဟ")
+        KeyModel("ဟ", "ဟ"), KeyModel("ယ", "ယ")
     )
 
     val lettersRow3 = listOf(
@@ -104,6 +104,21 @@ object MyanmarLayout {
     val englishRow3 = listOf(
         KeyModel("z", "z"), KeyModel("x", "x"), KeyModel("c", "c"), KeyModel("v", "v"), KeyModel("b", "b"),
         KeyModel("n", "n"), KeyModel("m", "m")
+    )
+
+    val englishRow1Shift = listOf(
+        KeyModel("Q", "Q"), KeyModel("W", "W"), KeyModel("E", "E"), KeyModel("R", "R"), KeyModel("T", "T"),
+        KeyModel("Y", "Y"), KeyModel("U", "U"), KeyModel("I", "I"), KeyModel("O", "O"), KeyModel("P", "P")
+    )
+
+    val englishRow2Shift = listOf(
+        KeyModel("A", "A"), KeyModel("S", "S"), KeyModel("D", "D"), KeyModel("F", "F"), KeyModel("G", "G"),
+        KeyModel("H", "H"), KeyModel("J", "J"), KeyModel("K", "K"), KeyModel("L", "L")
+    )
+
+    val englishRow3Shift = listOf(
+        KeyModel("Z", "Z"), KeyModel("X", "X"), KeyModel("C", "C"), KeyModel("V", "V"), KeyModel("B", "B"),
+        KeyModel("N", "N"), KeyModel("M", "M")
     )
 
     val numbersRow1 = listOf(
