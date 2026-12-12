@@ -31,6 +31,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -320,8 +321,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 topToolbarRow(),
                 palette,
                 customHeightDp = 42,
-                customTextSize = 11.5f,
-                isToolbar = true
+                customTextSize = 11.5f
             )
         )
 
@@ -587,8 +587,7 @@ class MyanmarKeyboardService : InputMethodService() {
         keys: List<KeyModel>,
         palette: ThemePalette,
         customHeightDp: Int = 46,
-        customTextSize: Float? = null,
-        isToolbar: Boolean = false
+        customTextSize: Float? = null
     ): LinearLayout {
         val density = resources.displayMetrics.density
         val rowPaddingPx = (4 * density).toInt()
@@ -604,14 +603,18 @@ class MyanmarKeyboardService : InputMethodService() {
         for (key in keys) {
             val isSpecial = key.action != KeyAction.NONE
             val isStopOrSend = isListening && (key.action == KeyAction.VOICE || key.action == KeyAction.SEND)
+            val isMultiCharMyanmar = key.action == KeyAction.NONE && key.label.length > 1
 
             val btn = Button(this).apply {
                 text = key.label
-                textSize = customTextSize
-                    ?: if (key.label.length == 1 && key.action == KeyAction.NONE) 18.5f else 12.5f
+                textSize = customTextSize ?: when {
+                    isMultiCharMyanmar -> 13.5f
+                    key.label.length == 1 && key.action == KeyAction.NONE -> 18.5f
+                    else -> 12.5f
+                }
                 isAllCaps = false
                 maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
+                ellipsize = null
                 setPadding(horizontalPad, 0, horizontalPad, 0)
                 typeface = Typeface.DEFAULT_BOLD
                 background = when {
@@ -871,20 +874,21 @@ class MyanmarKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""
         val after = ic.getTextAfterCursor(2000, 0)?.toString() ?: ""
-        val fullText = before + after
+        val fullText = (before + after).trim()
 
         if (fullText.isBlank()) {
             Toast.makeText(this, "ဘာသာပြန်ဖို့ စာသားရိုက်ထည့်ပါဦး", Toast.LENGTH_SHORT).show()
             return
         }
 
+        val resolvedTarget = detectSmartTargetLang(fullText, translateTarget)
         Toast.makeText(this, "ဘာသာပြန်နေသည်...", Toast.LENGTH_SHORT).show()
 
         val beforeLen = before.length
         val afterLen = after.length
 
         backgroundExecutor.execute {
-            val translated = translateText(fullText, translateTarget)
+            val translated = translateText(fullText, resolvedTarget)
             mainHandler.post {
                 val liveIc = currentInputConnection ?: return@post
                 if (!translated.isNullOrBlank()) {
@@ -904,6 +908,17 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
+    private fun detectSmartTargetLang(text: String, configuredTarget: String): String {
+        val hasMyanmar = text.any { it in '\u1000'..'\u109F' }
+        val hasThai = text.any { it in '\u0E00'..'\u0E7F' }
+
+        return when {
+            hasMyanmar && configuredTarget == "my" -> "th"
+            hasThai && configuredTarget == "th" -> "my"
+            else -> configuredTarget
+        }
+    }
+
     private fun translateText(text: String, targetLang: String): String? {
         val encoded = try {
             URLEncoder.encode(text, "UTF-8")
@@ -911,19 +926,19 @@ class MyanmarKeyboardService : InputMethodService() {
             return null
         }
 
-        val endpoints = listOf(
+        val googleEndpoints = listOf(
             "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$targetLang&dt=t&q=$encoded",
             "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=$targetLang&q=$encoded"
         )
 
-        for (urlStr in endpoints) {
+        for (urlStr in googleEndpoints) {
             var conn: HttpURLConnection? = null
             try {
                 val url = URL(urlStr)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 5000
-                    readTimeout = 5000
+                    connectTimeout = 6000
+                    readTimeout = 6000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                 }
 
@@ -937,6 +952,35 @@ class MyanmarKeyboardService : InputMethodService() {
                 conn?.disconnect()
             }
         }
+
+        val sourceLang = when {
+            text.any { it in '\u1000'..'\u109F' } -> "my"
+            text.any { it in '\u0E00'..'\u0E7F' } -> "th"
+            else -> "en"
+        }
+        if (sourceLang != targetLang) {
+            var conn: HttpURLConnection? = null
+            try {
+                val fallbackUrl = "https://api.mymemory.translated.net/get?q=$encoded&langpair=$sourceLang|$targetLang"
+                val url = URL(fallbackUrl)
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val translated = json.optJSONObject("responseData")?.optString("translatedText", "")?.trim()
+                if (!translated.isNullOrBlank() && !translated.equals("INVALID LANGUAGE PAIR", ignoreCase = true)) {
+                    return translated
+                }
+            } catch (_: Exception) {
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
         return null
     }
 
@@ -947,13 +991,16 @@ class MyanmarKeyboardService : InputMethodService() {
             val sb = StringBuilder()
             for (i in 0 until sentences.length()) {
                 val part = sentences.optJSONArray(i) ?: continue
-                sb.append(part.optString(0, ""))
+                val piece = part.optString(0, "")
+                if (piece != "null") {
+                    sb.append(piece)
+                }
             }
-            sb.toString().trim()
+            sb.toString().trim().ifBlank { null }
         } catch (_: Exception) {
             try {
                 val root = JSONArray(responseText)
-                val first = root.optString(0, "")
+                val first = root.optString(0, "").trim()
                 first.ifBlank { null }
             } catch (_: Exception) {
                 null
