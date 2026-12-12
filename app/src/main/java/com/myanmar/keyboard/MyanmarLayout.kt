@@ -43,7 +43,7 @@ object MyanmarLayout {
 
     val lettersRow4Shift = listOf(
         KeyModel("္", "္"), KeyModel("၌", "၌"), KeyModel("၍", "၍"), KeyModel("၎", "၎"), KeyModel("၏", "၏"),
-        KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဪ", "ဪ"), KeyModel("ဩ", "ဩ")
+        KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဪ", "ဪ"), KeyModel("၌", "၌")
     )
 
     val thaiNumbersRow1 = listOf(
