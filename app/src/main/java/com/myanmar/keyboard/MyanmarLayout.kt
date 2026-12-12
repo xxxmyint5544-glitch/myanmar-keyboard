@@ -30,9 +30,9 @@ object MyanmarLayout {
     )
 
     val lettersRow2Shift = listOf(
-        KeyModel("ဇ", "ဇ"), KeyModel("ဌ", "ဌ"), KeyModel("ဃ", "ဃ"), KeyModel("ဠ", "ဠ"), KeyModel("ဏ", "ဏ"),
-        KeyModel("ဗ", "ဗ"), KeyModel("ဂ", "ဂ"), KeyModel("ဉ", "ဉ"), KeyModel("ဈ", "ဈ"), KeyModel("ဓ", "ဓ"),
-        KeyModel("ဣ", "ဣ")
+        KeyModel("ဇ", "ဇ"), KeyModel("ဌ", "ဌ"), KeyModel("ဗ", "ဗ"), KeyModel("ဈ", "ဈ"), KeyModel("ဣ", "ဣ"),
+        KeyModel("ဏ", "ဏ"), KeyModel("ဃ", "ဃ"), KeyModel("ဠ", "ဠ"), KeyModel("ဉ", "ဉ"), KeyModel("ဂ", "ဂ"),
+        KeyModel("ဓ", "ဓ")
     )
 
     val lettersRow3Shift = listOf(
@@ -43,7 +43,7 @@ object MyanmarLayout {
 
     val lettersRow4Shift = listOf(
         KeyModel("္", "္"), KeyModel("၌", "၌"), KeyModel("၍", "၍"), KeyModel("၎", "၎"), KeyModel("၏", "၏"),
-        KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဪ", "ဪ"), KeyModel("၌", "၌")
+        KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဪ", "ဪ"), KeyModel("ဩ", "ဩ")
     )
 
     val thaiNumbersRow1 = listOf(
