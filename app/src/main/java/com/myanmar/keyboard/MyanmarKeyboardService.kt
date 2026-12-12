@@ -19,7 +19,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -279,7 +278,7 @@ class MyanmarKeyboardService : InputMethodService() {
         clipboardText = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.parseColor("#F1F5F9"))
-            ellipsize = TextUtils.TruncateAt.END
+            ellipsize = android.text.TextUtils.TruncateAt.END
             maxLines = 1
             typeface = Typeface.DEFAULT
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -646,6 +645,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             vibrate()
+                            pendingEVowel = false
                             currentInputConnection?.deleteSurroundingText(1, 0)
                             isDeletingHeld = true
                             mainHandler.removeCallbacks(repeatDeleteRunnable)
@@ -701,36 +701,22 @@ class MyanmarKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
 
         if (rawChar == "ေ" || rawChar == "\u1031") {
-            if (eVowelMode == "E_FIRST") {
-                ic.commitText("\u1031", 1)
-                pendingEVowel = false
-                return
-            }
-
-            val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
-            if (prev1.isNotEmpty() && prev1.matches(CONSONANT_REGEX)) {
-                ic.deleteSurroundingText(1, 0)
-                ic.commitText(prev1 + "\u1031", 1)
-                pendingEVowel = false
-                return
-            }
-
-            pendingEVowel = true
+            ic.commitText("\u1031", 1)
+            pendingEVowel = (eVowelMode != "E_FIRST")
             return
         }
 
         if (pendingEVowel && eVowelMode != "E_FIRST" && rawChar.matches(CONSONANT_REGEX)) {
+            val prev1 = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
             pendingEVowel = false
-            ic.commitText(rawChar + "\u1031", 1)
-            return
-        }
-
-        if (!rawChar.matches(MEDIAL_REGEX) && !rawChar.matches(VOWEL_REGEX) && rawChar != "ေ" && rawChar != "\u1031") {
-            if (pendingEVowel) {
-                ic.commitText("\u1031", 1)
-                pendingEVowel = false
+            if (prev1 == "\u1031") {
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(rawChar + "\u1031", 1)
+                return
             }
         }
+
+        pendingEVowel = false
 
         if (rawChar.matches(MEDIAL_REGEX)) {
             val recent = ic.getTextBeforeCursor(6, 0)?.toString() ?: ""
@@ -762,46 +748,41 @@ class MyanmarKeyboardService : InputMethodService() {
             }
 
             KeyAction.SPACE -> {
-                if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
-                    pendingEVowel = false
-                }
+                pendingEVowel = false
                 ic.commitText(" ", 1)
             }
 
             KeyAction.ENTER -> {
-                if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
-                    pendingEVowel = false
-                }
+                pendingEVowel = false
                 ic.commitText("\n", 1)
             }
 
             KeyAction.SWITCH_TO_NUMBERS -> {
+                pendingEVowel = false
                 mode = Mode.NUMBERS
                 refresh()
             }
 
             KeyAction.SWITCH_TO_SYMBOLS -> {
+                pendingEVowel = false
                 mode = Mode.SYMBOLS
                 refresh()
             }
 
             KeyAction.SWITCH_TO_LETTERS -> {
+                pendingEVowel = false
                 mode = Mode.LETTERS
                 refresh()
             }
 
             KeyAction.SWITCH_TO_EMOJI -> {
+                pendingEVowel = false
                 mode = if (mode == Mode.EMOJI) Mode.LETTERS else Mode.EMOJI
                 refresh()
             }
 
             KeyAction.SWITCH_LANGUAGE -> {
-                if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
-                    pendingEVowel = false
-                }
+                pendingEVowel = false
                 cycleInputLanguage()
             }
 
@@ -815,10 +796,7 @@ class MyanmarKeyboardService : InputMethodService() {
             }
 
             KeyAction.SEND -> {
-                if (pendingEVowel) {
-                    ic.commitText("\u1031", 1)
-                    pendingEVowel = false
-                }
+                pendingEVowel = false
                 val info = currentInputEditorInfo
                 val actionId = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
                     ?: EditorInfo.IME_ACTION_UNSPECIFIED
@@ -840,10 +818,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 if (currentLang == InputLang.MYANMAR && mode == Mode.LETTERS && output.length == 1) {
                     commitMyanmarChar(output)
                 } else {
-                    if (pendingEVowel) {
-                        ic.commitText("\u1031", 1)
-                        pendingEVowel = false
-                    }
+                    pendingEVowel = false
                     ic.commitText(output, 1)
                 }
 
