@@ -16,34 +16,34 @@ object MyanmarLayout {
     val lettersRow3 = listOf(
         KeyModel("ေ", "ေ"), KeyModel("ဖ", "ဖ"), KeyModel("ရ", "ရ"), KeyModel("ြ", "ြ"), KeyModel("ျ", "ျ"),
         KeyModel("ု", "ု"), KeyModel("ိ", "ိ"), KeyModel("ီ", "ီ"), KeyModel("း", "း"), KeyModel("ဲ", "ဲ"),
-        KeyModel("်", "်"), KeyModel("၏", "၏")
+        KeyModel("်", "်"), KeyModel("ဝ", "ဝ")
     )
 
     val lettersRow4 = listOf(
-        KeyModel("ဖ", "ဖ"), KeyModel("ထ", "ထ"), KeyModel("ခ", "ခ"), KeyModel("လ", "လ"), KeyModel("ဘ", "ဘ"),
+        KeyModel("ဒ", "ဒ"), KeyModel("ထ", "ထ"), KeyModel("ခ", "ခ"), KeyModel("လ", "လ"), KeyModel("ဘ", "ဘ"),
         KeyModel("ည", "ည"), KeyModel("ာ", "ာ"), KeyModel("ါ", "ါ"), KeyModel("၊", "၊"), KeyModel("။", "။")
     )
 
     val lettersRow1Shift = listOf(
         KeyModel("ဍ", "ဍ"), KeyModel("ဋ", "ဋ"), KeyModel("ဏ", "ဏ"), KeyModel("ဃ", "ဃ"), KeyModel("ဠ", "ဠ"),
-        KeyModel("ဉ", "ဉ"), KeyModel("ရ", "ရ"), KeyModel("ဂ", "ဂ"), KeyModel("ဓ", "ဓ"), KeyModel("သ", "သ")
+        KeyModel("ဉ", "ဉ"), KeyModel("ဎ", "ဎ"), KeyModel("ဂ", "ဂ"), KeyModel("ဓ", "ဓ"), KeyModel("၏", "၏")
     )
 
     val lettersRow2Shift = listOf(
         KeyModel("ဇ", "ဇ"), KeyModel("ဌ", "ဌ"), KeyModel("ဗ", "ဗ"), KeyModel("ဈ", "ဈ"), KeyModel("ဣ", "ဣ"),
-        KeyModel("ဏ", "ဏ"), KeyModel("ဃ", "ဃ"), KeyModel("ဠ", "ဠ"), KeyModel("ဉ", "ဉ"), KeyModel("ဂ", "ဂ"),
-        KeyModel("ဓ", "ဓ")
+        KeyModel("ဤ", "ဤ"), KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဩ", "ဩ"),
+        KeyModel("ဪ", "ဪ")
     )
 
     val lettersRow3Shift = listOf(
         KeyModel("ဲ", "ဲ"), KeyModel("ြ", "ြ"), KeyModel("ွ", "ွ"), KeyModel("ှ", "ှ"), KeyModel("ံ", "ံ"),
         KeyModel("့", "့"), KeyModel("ု", "ု"), KeyModel("ူ", "ူ"), KeyModel("ေ", "ေ"), KeyModel("ေါ်", "ေါ်"),
-        KeyModel("်", "်"), KeyModel("ဤ", "ဤ")
+        KeyModel("်", "်"), KeyModel("္", "္")
     )
 
     val lettersRow4Shift = listOf(
-        KeyModel("္", "္"), KeyModel("၌", "၌"), KeyModel("၍", "၍"), KeyModel("၎", "၎"), KeyModel("၏", "၏"),
-        KeyModel("ဥ", "ဥ"), KeyModel("ဦ", "ဦ"), KeyModel("ဧ", "ဧ"), KeyModel("ဪ", "ဪ"), KeyModel("ဩ", "ဩ")
+        KeyModel("၌", "၌"), KeyModel("၍", "၍"), KeyModel("၎", "၎"), KeyModel("၏", "၏"), KeyModel("(", "("),
+        KeyModel(")", ")"), KeyModel("-", "-"), KeyModel("/", "/"), KeyModel("?", "?"), KeyModel("!", "!")
     )
 
     val thaiNumbersRow1 = listOf(
