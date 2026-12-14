@@ -257,14 +257,9 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
-    /**
-     * စာလုံးအရွယ်ကို အရမ်းကြီးမချဲ့ဘဲ လိုင်းကြောင်းတွေ ပိုထူလာပြီး
-     * စာလုံးကြီးသလို ပိုပေါ်လွင်စေရန် Bold + FakeBold + Stroke ထူထူညှိပေးသည့် helper
-     */
     private fun applyThickBoldText(view: TextView, strokeWidthDp: Float = 0.75f) {
         val density = resources.displayMetrics.density
         view.typeface = Typeface.DEFAULT_BOLD
-        view.isFakeBoldText = true
         view.paint.apply {
             isAntiAlias = true
             isFakeBoldText = true
@@ -638,7 +633,6 @@ class MyanmarKeyboardService : InputMethodService() {
                 ellipsize = null
                 setPadding(horizontalPad, 0, horizontalPad, 0)
 
-                // စာလုံးအားလုံး (စာလုံးတစ်လုံးချင်းစီ၊ စာလုံးတွဲ၊ အထူးခလုတ်) လိုင်းထူထူဖြင့် ပေါ်စေရန်
                 val strokeDp = when {
                     isSingleCharKey -> 0.85f
                     isMultiCharMyanmar -> 0.75f
