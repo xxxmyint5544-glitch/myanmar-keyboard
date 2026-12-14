@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
@@ -256,6 +257,25 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
+    /**
+     * စာလုံးအရွယ်ကို အရမ်းကြီးမချဲ့ဘဲ လိုင်းကြောင်းတွေ ပိုထူလာပြီး
+     * စာလုံးကြီးသလို ပိုပေါ်လွင်စေရန် Bold + FakeBold + Stroke ထူထူညှိပေးသည့် helper
+     */
+    private fun applyThickBoldText(view: TextView, strokeWidthDp: Float = 0.75f) {
+        val density = resources.displayMetrics.density
+        view.typeface = Typeface.DEFAULT_BOLD
+        view.isFakeBoldText = true
+        view.paint.apply {
+            isAntiAlias = true
+            isFakeBoldText = true
+            flags = flags or Paint.FAKE_BOLD_TEXT_FLAG
+            style = Paint.Style.FILL_AND_STROKE
+            strokeWidth = strokeWidthDp * density
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+        }
+    }
+
     private fun buildKeyboard(): View {
         val palette = paletteFor(currentTheme)
         val density = resources.displayMetrics.density
@@ -276,11 +296,11 @@ class MyanmarKeyboardService : InputMethodService() {
         }
 
         clipboardText = TextView(this).apply {
-            textSize = 12f
+            textSize = 12.5f
             setTextColor(Color.parseColor("#F1F5F9"))
             ellipsize = android.text.TextUtils.TruncateAt.END
             maxLines = 1
-            typeface = Typeface.DEFAULT
+            applyThickBoldText(this, strokeWidthDp = 0.6f)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 rightMargin = (6 * density).toInt()
             }
@@ -290,10 +310,11 @@ class MyanmarKeyboardService : InputMethodService() {
         val makeMiniBtn = { txt: String, bgHex: String, onClick: () -> Unit ->
             Button(this).apply {
                 text = txt
-                textSize = 10f
+                textSize = 10.5f
                 isAllCaps = false
                 setTextColor(Color.WHITE)
                 setPadding((6 * density).toInt(), 0, (6 * density).toInt(), 0)
+                applyThickBoldText(this, strokeWidthDp = 0.6f)
                 background = GradientDrawable().apply {
                     cornerRadius = 4 * density
                     setColor(Color.parseColor(bgHex))
@@ -320,7 +341,7 @@ class MyanmarKeyboardService : InputMethodService() {
                 topToolbarRow(),
                 palette,
                 customHeightDp = 42,
-                customTextSize = 11.5f
+                customTextSize = 12f
             )
         )
 
@@ -603,19 +624,28 @@ class MyanmarKeyboardService : InputMethodService() {
             val isSpecial = key.action != KeyAction.NONE
             val isStopOrSend = isListening && (key.action == KeyAction.VOICE || key.action == KeyAction.SEND)
             val isMultiCharMyanmar = key.action == KeyAction.NONE && key.label.length > 1
+            val isSingleCharKey = key.label.length == 1 && key.action == KeyAction.NONE
 
             val btn = Button(this).apply {
                 text = key.label
                 textSize = customTextSize ?: when {
-                    isMultiCharMyanmar -> 13.5f
-                    key.label.length == 1 && key.action == KeyAction.NONE -> 18.5f
-                    else -> 12.5f
+                    isSingleCharKey -> 19f
+                    isMultiCharMyanmar -> 14f
+                    else -> 13f
                 }
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = null
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                typeface = Typeface.DEFAULT_BOLD
+
+                // စာလုံးအားလုံး (စာလုံးတစ်လုံးချင်းစီ၊ စာလုံးတွဲ၊ အထူးခလုတ်) လိုင်းထူထူဖြင့် ပေါ်စေရန်
+                val strokeDp = when {
+                    isSingleCharKey -> 0.85f
+                    isMultiCharMyanmar -> 0.75f
+                    else -> 0.65f
+                }
+                applyThickBoldText(this, strokeWidthDp = strokeDp)
+
                 background = when {
                     key.action == KeyAction.VOICE && isListening ->
                         createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"))
