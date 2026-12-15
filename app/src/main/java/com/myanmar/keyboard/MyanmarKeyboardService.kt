@@ -26,6 +26,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -67,6 +68,29 @@ class MyanmarKeyboardService : InputMethodService() {
         private val CONSONANT_REGEX = Regex("[က-အ]")
         private val MEDIAL_REGEX = Regex("[ျြွှ]")
         private val VOWEL_REGEX = Regex("[ါာိီုူဲောော်ိုံ]")
+
+        private val MYANMAR_DICTIONARY = listOf(
+            "မင်္ဂလာပါ", "နေကောင်းလား", "ကျေးဇူးတင်ပါတယ်", "ဟုတ်ကဲ့ပါ", "မဟုတ်ပါဘူး",
+            "အဆင်ပြေလား", "ဘာလုပ်နေလဲ", "ထမင်းစားပြီးပြီလား", "ခဏစောင့်ပါ", "နားလည်ပါတယ်",
+            "တောင်းပန်ပါတယ်", "ကိစ္စမရှိပါဘူး", "ဂရုစိုက်ပါ", "ပြန်တွေ့မယ်နော်", "အလုပ်လုပ်နေတယ်",
+            "ဘယ်မှာလဲ", "ဘယ်အချိန်လဲ", "ဘယ်လောက်လဲ", "ရပါတယ်", "မရပါဘူး",
+            "ချစ်တယ်", "လွမ်းတယ်", "ပျော်ရွှင်ပါစေ", "ကျန်းမာပါစေ", "အောင်မြင်ပါစေ",
+            "သတိရတယ်", "အိမ်ပြန်ရောက်ပြီ", "အခုလာနေပြီ", "ဖုန်းဆက်လိုက်မယ်", "စာပို့လိုက်မယ်"
+        )
+
+        private val THAI_DICTIONARY = listOf(
+            "สวัสดีครับ", "สวัสดีค่ะ", "สบายดีไหม", "ขอบคุณครับ", "ขอบคุณค่ะ",
+            "ไม่เป็นไร", "ขอโทษครับ", "ขอโทษค่ะ", "เข้าใจแล้ว", "ไม่เข้าใจ",
+            "ทำอะไรอยู่", "กินข้าวหรือยัง", "รอสักครู่", "อยู่ที่ไหน", "ราคาเท่าไหร่",
+            "ได้ครับ", "ไม่ได้", "ทำงานอยู่", "กำลังไป", "ถึงบ้านแล้ว"
+        )
+
+        private val ENGLISH_DICTIONARY = listOf(
+            "Hello", "How are you?", "Thank you", "Yes", "No",
+            "Please", "Sorry", "No problem", "Okay", "Where are you?",
+            "What are you doing?", "Wait a moment", "I understand", "Take care", "See you",
+            "Good morning", "Good night", "I am working", "On my way", "Call me"
+        )
 
         fun applyTheme(theme: KeyboardTheme) {
             currentTheme = theme
@@ -110,10 +134,13 @@ class MyanmarKeyboardService : InputMethodService() {
     private lateinit var clipboardText: TextView
     private var lastClipboardContent = ""
 
+    private lateinit var suggestionContainer: LinearLayout
+
     private val repeatDeleteRunnable = object : Runnable {
         override fun run() {
             if (!isDeletingHeld) return
             currentInputConnection?.deleteSurroundingText(1, 0)
+            updateSuggestions()
             mainHandler.postDelayed(this, 65)
         }
     }
@@ -170,6 +197,15 @@ class MyanmarKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         refresh()
         checkClipboardAsync()
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int,
+        newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        updateSuggestions()
     }
 
     private fun checkClipboardAsync() {
@@ -271,6 +307,76 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
+    private fun getCurrentTypedWord(): String {
+        val ic = currentInputConnection ?: return ""
+        val before = ic.getTextBeforeCursor(30, 0)?.toString() ?: return ""
+        if (before.isEmpty() || before.last().isWhitespace()) return ""
+        val lastSpaceIdx = before.indexOfLast { it.isWhitespace() || it == '\n' }
+        return if (lastSpaceIdx == -1) before else before.substring(lastSpaceIdx + 1)
+    }
+
+    private fun updateSuggestions() {
+        if (!::suggestionContainer.isInitialized) return
+        val palette = paletteFor(currentTheme)
+        val density = resources.displayMetrics.density
+        val currentWord = getCurrentTypedWord()
+
+        val dict = when (currentLang) {
+            InputLang.MYANMAR -> MYANMAR_DICTIONARY
+            InputLang.THAI -> THAI_DICTIONARY
+            InputLang.ENGLISH -> ENGLISH_DICTIONARY
+        }
+
+        val matches = if (currentWord.isEmpty()) {
+            dict.take(10)
+        } else {
+            val filtered = dict.filter {
+                it.startsWith(currentWord, ignoreCase = true) && !it.equals(currentWord, ignoreCase = true)
+            }
+            if (filtered.isNotEmpty()) filtered.take(10) else dict.take(8)
+        }
+
+        suggestionContainer.removeAllViews()
+
+        for (word in matches) {
+            val chip = Button(this).apply {
+                text = word
+                textSize = 13.5f
+                isAllCaps = false
+                maxLines = 1
+                setTextColor(palette.keyText)
+                setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
+                applyThickBoldText(this, strokeWidthDp = 0.65f)
+                background = createKeyDrawable(palette.keySpecial, palette.keyNormalPressed, palette.strokeColor)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    (34 * density).toInt()
+                ).apply {
+                    rightMargin = (5 * density).toInt()
+                }
+                setOnClickListener {
+                    vibrate()
+                    applySuggestedWord(word)
+                }
+            }
+            suggestionContainer.addView(chip)
+        }
+    }
+
+    private fun applySuggestedWord(word: String) {
+        val ic = currentInputConnection ?: return
+        val typed = getCurrentTypedWord()
+        pendingEVowel = false
+        ic.beginBatchEdit()
+        if (typed.isNotEmpty() && word.startsWith(typed, ignoreCase = true)) {
+            ic.deleteSurroundingText(typed.length, 0)
+        }
+        val suffix = if (currentLang == InputLang.ENGLISH) " " else ""
+        ic.commitText(word + suffix, 1)
+        ic.endBatchEdit()
+        updateSuggestions()
+    }
+
     private fun buildKeyboard(): View {
         val palette = paletteFor(currentTheme)
         val density = resources.displayMetrics.density
@@ -339,6 +445,19 @@ class MyanmarKeyboardService : InputMethodService() {
                 customTextSize = 12f
             )
         )
+
+        // ကြိုတင်ခန့်မှန်းစာ (Predictive Text Strip)
+        val suggestionScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding((6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), 0)
+        }
+        suggestionContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        suggestionScroll.addView(suggestionContainer)
+        container.addView(suggestionScroll)
+        updateSuggestions()
 
         when (mode) {
             Mode.LETTERS -> {
@@ -462,6 +581,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         if (lastClipboardContent.isNotEmpty()) {
             ic.commitText(lastClipboardContent, 1)
+            updateSuggestions()
         }
     }
 
@@ -671,6 +791,7 @@ class MyanmarKeyboardService : InputMethodService() {
                             vibrate()
                             pendingEVowel = false
                             currentInputConnection?.deleteSurroundingText(1, 0)
+                            updateSuggestions()
                             isDeletingHeld = true
                             mainHandler.removeCallbacks(repeatDeleteRunnable)
                             mainHandler.postDelayed(repeatDeleteRunnable, 350)
@@ -764,6 +885,7 @@ class MyanmarKeyboardService : InputMethodService() {
             KeyAction.BACKSPACE -> {
                 pendingEVowel = false
                 ic.deleteSurroundingText(1, 0)
+                updateSuggestions()
             }
 
             KeyAction.SHIFT -> {
@@ -774,11 +896,13 @@ class MyanmarKeyboardService : InputMethodService() {
             KeyAction.SPACE -> {
                 pendingEVowel = false
                 ic.commitText(" ", 1)
+                updateSuggestions()
             }
 
             KeyAction.ENTER -> {
                 pendingEVowel = false
                 ic.commitText("\n", 1)
+                updateSuggestions()
             }
 
             KeyAction.SWITCH_TO_NUMBERS -> {
@@ -849,6 +973,8 @@ class MyanmarKeyboardService : InputMethodService() {
                 if (isShift && !isEng) {
                     isShift = false
                     refresh()
+                } else {
+                    updateSuggestions()
                 }
             }
         }
@@ -896,6 +1022,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     liveIc.deleteSurroundingText(beforeLen, afterLen)
                     liveIc.commitText(translated, 1)
                     liveIc.endBatchEdit()
+                    updateSuggestions()
                 } else {
                     Toast.makeText(
                         this,
@@ -1146,6 +1273,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     ic.finishComposingText()
                     ic.commitText("$text ", 1)
                     hasCommittedVoiceResult = true
+                    updateSuggestions()
                 }
                 if (isListening) {
                     mainHandler.postDelayed({
