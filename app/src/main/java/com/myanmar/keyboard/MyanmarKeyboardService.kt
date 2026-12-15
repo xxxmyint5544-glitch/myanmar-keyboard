@@ -141,7 +141,7 @@ class MyanmarKeyboardService : InputMethodService() {
         override fun run() {
             if (!isDeletingHeld) return
             currentInputConnection?.deleteSurroundingText(1, 0)
-            updateSuggestions()
+            mainHandler.post { updateSuggestions() }
             mainHandler.postDelayed(this, 65)
         }
     }
@@ -206,7 +206,7 @@ class MyanmarKeyboardService : InputMethodService() {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        updateSuggestions()
+        mainHandler.post { updateSuggestions() }
     }
 
     private fun checkClipboardAsync() {
@@ -310,7 +310,11 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun getCurrentTypedWord(): String {
         val ic = currentInputConnection ?: return ""
-        val before = ic.getTextBeforeCursor(30, 0)?.toString() ?: return ""
+        val before = try {
+            ic.getTextBeforeCursor(30, 0)?.toString() ?: ""
+        } catch (_: Exception) {
+            ""
+        }
         if (before.isEmpty() || before.last().isWhitespace()) return ""
         val lastSpaceIdx = before.indexOfLast { it.isWhitespace() || it == '\n' }
         return if (lastSpaceIdx == -1) before else before.substring(lastSpaceIdx + 1)
@@ -318,58 +322,63 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun updateSuggestions() {
         if (!::suggestionContainer.isInitialized || !::suggestionScroll.isInitialized) return
-        val palette = paletteFor(currentTheme)
-        val density = resources.displayMetrics.density
-        val currentWord = getCurrentTypedWord()
+        try {
+            val palette = paletteFor(currentTheme)
+            val density = resources.displayMetrics.density
+            val currentWord = getCurrentTypedWord()
 
-        // စာစရိုက်မှသာ ခန့်မှန်းစာအတန်း ပေါ်စေမည်
-        if (currentWord.isEmpty() || mode != Mode.LETTERS) {
-            suggestionContainer.removeAllViews()
-            suggestionScroll.visibility = View.GONE
-            return
-        }
-
-        val dict = when (currentLang) {
-            InputLang.MYANMAR -> MYANMAR_DICTIONARY
-            InputLang.THAI -> THAI_DICTIONARY
-            InputLang.ENGLISH -> ENGLISH_DICTIONARY
-        }
-
-        val matches = dict.filter {
-            it.startsWith(currentWord, ignoreCase = true) && !it.equals(currentWord, ignoreCase = true)
-        }.take(10)
-
-        if (matches.isEmpty()) {
-            suggestionContainer.removeAllViews()
-            suggestionScroll.visibility = View.GONE
-            return
-        }
-
-        suggestionScroll.visibility = View.VISIBLE
-        suggestionContainer.removeAllViews()
-
-        for (word in matches) {
-            val chip = Button(this).apply {
-                text = word
-                textSize = 13.5f
-                isAllCaps = false
-                maxLines = 1
-                setTextColor(palette.keyText)
-                setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
-                applyThickBoldText(this, strokeWidthDp = 0.65f)
-                background = createKeyDrawable(palette.keySpecial, palette.keyNormalPressed, palette.strokeColor)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (34 * density).toInt()
-                ).apply {
-                    rightMargin = (5 * density).toInt()
-                }
-                setOnClickListener {
-                    vibrate()
-                    applySuggestedWord(word)
-                }
+            if (currentWord.isEmpty() || mode != Mode.LETTERS) {
+                suggestionContainer.removeAllViews()
+                suggestionScroll.visibility = View.GONE
+                return
             }
-            suggestionContainer.addView(chip)
+
+            val dict = when (currentLang) {
+                InputLang.MYANMAR -> MYANMAR_DICTIONARY
+                InputLang.THAI -> THAI_DICTIONARY
+                InputLang.ENGLISH -> ENGLISH_DICTIONARY
+            }
+
+            val matches = dict.filter {
+                it.startsWith(currentWord, ignoreCase = true) && !it.equals(currentWord, ignoreCase = true)
+            }.take(10)
+
+            if (matches.isEmpty()) {
+                suggestionContainer.removeAllViews()
+                suggestionScroll.visibility = View.GONE
+                return
+            }
+
+            suggestionScroll.visibility = View.VISIBLE
+            suggestionContainer.removeAllViews()
+
+            for (word in matches) {
+                val chip = Button(this).apply {
+                    text = word
+                    textSize = 13.5f
+                    isAllCaps = false
+                    maxLines = 1
+                    setTextColor(palette.keyText)
+                    setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
+                    applyThickBoldText(this, strokeWidthDp = 0.65f)
+                    background = createKeyDrawable(palette.keySpecial, palette.keyNormalPressed, palette.strokeColor)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        (34 * density).toInt()
+                    ).apply {
+                        rightMargin = (5 * density).toInt()
+                    }
+                    setOnClickListener {
+                        vibrate()
+                        applySuggestedWord(word)
+                    }
+                }
+                suggestionContainer.addView(chip)
+            }
+        } catch (_: Exception) {
+            try {
+                suggestionScroll.visibility = View.GONE
+            } catch (_: Exception) {}
         }
     }
 
@@ -384,7 +393,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val suffix = if (currentLang == InputLang.ENGLISH) " " else ""
         ic.commitText(word + suffix, 1)
         ic.endBatchEdit()
-        updateSuggestions()
+        mainHandler.post { updateSuggestions() }
     }
 
     private fun buildKeyboard(): View {
@@ -456,7 +465,6 @@ class MyanmarKeyboardService : InputMethodService() {
             )
         )
 
-        // စာစရိုက်မှသာ ပေါ်လာမည့် ကြိုတင်ခန့်မှန်းစာ (Predictive Text Strip)
         suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding((6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), 0)
@@ -592,7 +600,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val ic = currentInputConnection ?: return
         if (lastClipboardContent.isNotEmpty()) {
             ic.commitText(lastClipboardContent, 1)
-            updateSuggestions()
+            mainHandler.post { updateSuggestions() }
         }
     }
 
@@ -802,7 +810,7 @@ class MyanmarKeyboardService : InputMethodService() {
                             vibrate()
                             pendingEVowel = false
                             currentInputConnection?.deleteSurroundingText(1, 0)
-                            updateSuggestions()
+                            mainHandler.post { updateSuggestions() }
                             isDeletingHeld = true
                             mainHandler.removeCallbacks(repeatDeleteRunnable)
                             mainHandler.postDelayed(repeatDeleteRunnable, 350)
@@ -896,7 +904,7 @@ class MyanmarKeyboardService : InputMethodService() {
             KeyAction.BACKSPACE -> {
                 pendingEVowel = false
                 ic.deleteSurroundingText(1, 0)
-                updateSuggestions()
+                mainHandler.post { updateSuggestions() }
             }
 
             KeyAction.SHIFT -> {
@@ -907,13 +915,19 @@ class MyanmarKeyboardService : InputMethodService() {
             KeyAction.SPACE -> {
                 pendingEVowel = false
                 ic.commitText(" ", 1)
-                updateSuggestions()
+                mainHandler.post { updateSuggestions() }
             }
 
             KeyAction.ENTER -> {
                 pendingEVowel = false
-                ic.commitText("\n", 1)
-                updateSuggestions()
+                val editorAction = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
+                    ?: EditorInfo.IME_ACTION_NONE
+                if (editorAction != EditorInfo.IME_ACTION_NONE && editorAction != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                    ic.performEditorAction(editorAction)
+                } else {
+                    ic.commitText("\n", 1)
+                }
+                mainHandler.post { updateSuggestions() }
             }
 
             KeyAction.SWITCH_TO_NUMBERS -> {
@@ -985,7 +999,7 @@ class MyanmarKeyboardService : InputMethodService() {
                     isShift = false
                     refresh()
                 } else {
-                    updateSuggestions()
+                    mainHandler.post { updateSuggestions() }
                 }
             }
         }
@@ -1098,242 +1112,4 @@ class MyanmarKeyboardService : InputMethodService() {
         if (sourceLang != targetLang) {
             var conn: HttpURLConnection? = null
             try {
-                val fallbackUrl = "https://api.mymemory.translated.net/get?q=$encoded&langpair=$sourceLang|$targetLang"
-                val url = URL(fallbackUrl)
-                conn = (url.openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
-                }
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(body)
-                val translated = json.optJSONObject("responseData")?.optString("translatedText", "")?.trim()
-                if (!translated.isNullOrBlank() && !translated.equals("INVALID LANGUAGE PAIR", ignoreCase = true)) {
-                    return translated
-                }
-            } catch (_: Exception) {
-            } finally {
-                conn?.disconnect()
-            }
-        }
-
-        return null
-    }
-
-    private fun parseTranslateResponse(responseText: String): String? {
-        return try {
-            val root = JSONArray(responseText)
-            val sentences = root.getJSONArray(0)
-            val sb = StringBuilder()
-            for (i in 0 until sentences.length()) {
-                val part = sentences.optJSONArray(i) ?: continue
-                val piece = part.optString(0, "")
-                if (piece != "null") {
-                    sb.append(piece)
-                }
-            }
-            sb.toString().trim().ifBlank { null }
-        } catch (_: Exception) {
-            try {
-                val root = JSONArray(responseText)
-                val first = root.optString(0, "").trim()
-                first.ifBlank { null }
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
-    private fun cycleVoiceLanguage() {
-        voiceLanguage = when (voiceLanguage) {
-            "my-MM" -> "en-US"
-            "en-US" -> "th-TH"
-            else -> "my-MM"
-        }
-        val label = when (voiceLanguage) {
-            "my-MM" -> "🎙️ 🇲🇲 မြန်မာအသံ"
-            "en-US" -> "🎙️ 🇺🇸 အင်္ဂလိပ်အသံ"
-            else -> "🎙️ 🇹🇭 ไทย"
-        }
-        Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
-        refresh()
-        if (isListening) {
-            stopVoiceListening()
-            startVoiceListening()
-        }
-    }
-
-    private fun toggleVoiceListening() {
-        if (isListening) {
-            stopVoiceListening()
-        } else {
-            startVoiceListening()
-        }
-    }
-
-    private fun startVoiceListening() {
-        val micGranted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (!micGranted) {
-            Toast.makeText(
-                this,
-                "မိုက်ခရိုဖုန်းခွင့်ပြုချက် လိုအပ်ပါသည်။ Settings app ထဲတွင် ENABLE VOICE TYPING ကို နှိပ်ပေးပါ။",
-                Toast.LENGTH_LONG
-            ).show()
-            try {
-                val intent = Intent(this, SettingsActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                startActivity(intent)
-            } catch (_: Exception) {}
-            return
-        }
-
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "ဒီဖုန်းမှာ Google Speech / အသံဖမ်းစနစ် မရှိပါ", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        isListening = true
-        hasCommittedVoiceResult = false
-        refresh()
-        Toast.makeText(this, "စကားပြောပါ... 🎙️", Toast.LENGTH_SHORT).show()
-        launchRecognition()
-    }
-
-    private fun stopVoiceListening() {
-        isListening = false
-        mainHandler.removeCallbacksAndMessages(null)
-        try {
-            currentInputConnection?.finishComposingText()
-        } catch (_: Exception) {}
-        try {
-            speechRecognizer?.stopListening()
-            speechRecognizer?.cancel()
-            speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
-        speechRecognizer = null
-        refresh()
-    }
-
-    private fun launchRecognition() {
-        if (!isListening) return
-        try {
-            speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
-        hasCommittedVoiceResult = false
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
-            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
-            }
-        }
-
-        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {}
-
-            override fun onError(error: Int) {
-                if (!isListening) return
-                when (error) {
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                        Toast.makeText(
-                            this@MyanmarKeyboardService,
-                            "မိုက်ခရိုဖုန်း ခွင့်ပြုချက် (Microphone permission) ပေးပါ",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        stopVoiceListening()
-                    }
-
-                    SpeechRecognizer.ERROR_NO_MATCH,
-                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        mainHandler.postDelayed({
-                            if (isListening) launchRecognition()
-                        }, 300)
-                    }
-
-                    else -> {
-                        mainHandler.postDelayed({
-                            if (isListening) launchRecognition()
-                        }, 1000)
-                    }
-                }
-            }
-
-            override fun onResults(results: Bundle?) {
-                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = matches?.firstOrNull()?.trim()
-                val ic = currentInputConnection
-                if (!text.isNullOrBlank() && ic != null) {
-                    ic.finishComposingText()
-                    ic.commitText("$text ", 1)
-                    hasCommittedVoiceResult = true
-                    updateSuggestions()
-                }
-                if (isListening) {
-                    mainHandler.postDelayed({
-                        if (isListening) launchRecognition()
-                    }, 300)
-                }
-            }
-
-            override fun onPartialResults(partialResults: Bundle?) {
-                if (!isListening || hasCommittedVoiceResult) return
-                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val text = matches?.firstOrNull()?.trim()
-                if (!text.isNullOrBlank()) {
-                    currentInputConnection?.setComposingText(text, 1)
-                }
-            }
-
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-
-        try {
-            speechRecognizer?.startListening(intent)
-        } catch (_: Exception) {
-            stopVoiceListening()
-        }
-    }
-
-    override fun onFinishInput() {
-        super.onFinishInput()
-        isDeletingHeld = false
-        mainHandler.removeCallbacks(repeatDeleteRunnable)
-        if (isListening) {
-            stopVoiceListening()
-        }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        isDeletingHeld = false
-        mainHandler.removeCallbacksAndMessages(null)
-        try {
-            speechRecognizer?.destroy()
-        } catch (_: Exception) {
-        }
-        try {
-            textToSpeech?.stop()
-            textToSpeech?.shutdown()
-        } catch (_: Exception) {}
-        backgroundExecutor.shutdown()
-        instance = null
-    }
-}
+                val fallbackUrl = "
