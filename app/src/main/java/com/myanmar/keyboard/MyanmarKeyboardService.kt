@@ -134,6 +134,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private lateinit var clipboardText: TextView
     private var lastClipboardContent = ""
 
+    private lateinit var suggestionScroll: HorizontalScrollView
     private lateinit var suggestionContainer: LinearLayout
 
     private val repeatDeleteRunnable = object : Runnable {
@@ -316,10 +317,17 @@ class MyanmarKeyboardService : InputMethodService() {
     }
 
     private fun updateSuggestions() {
-        if (!::suggestionContainer.isInitialized) return
+        if (!::suggestionContainer.isInitialized || !::suggestionScroll.isInitialized) return
         val palette = paletteFor(currentTheme)
         val density = resources.displayMetrics.density
         val currentWord = getCurrentTypedWord()
+
+        // စာစရိုက်မှသာ ခန့်မှန်းစာအတန်း ပေါ်စေမည်
+        if (currentWord.isEmpty() || mode != Mode.LETTERS) {
+            suggestionContainer.removeAllViews()
+            suggestionScroll.visibility = View.GONE
+            return
+        }
 
         val dict = when (currentLang) {
             InputLang.MYANMAR -> MYANMAR_DICTIONARY
@@ -327,15 +335,17 @@ class MyanmarKeyboardService : InputMethodService() {
             InputLang.ENGLISH -> ENGLISH_DICTIONARY
         }
 
-        val matches = if (currentWord.isEmpty()) {
-            dict.take(10)
-        } else {
-            val filtered = dict.filter {
-                it.startsWith(currentWord, ignoreCase = true) && !it.equals(currentWord, ignoreCase = true)
-            }
-            if (filtered.isNotEmpty()) filtered.take(10) else dict.take(8)
+        val matches = dict.filter {
+            it.startsWith(currentWord, ignoreCase = true) && !it.equals(currentWord, ignoreCase = true)
+        }.take(10)
+
+        if (matches.isEmpty()) {
+            suggestionContainer.removeAllViews()
+            suggestionScroll.visibility = View.GONE
+            return
         }
 
+        suggestionScroll.visibility = View.VISIBLE
         suggestionContainer.removeAllViews()
 
         for (word in matches) {
@@ -446,10 +456,11 @@ class MyanmarKeyboardService : InputMethodService() {
             )
         )
 
-        // ကြိုတင်ခန့်မှန်းစာ (Predictive Text Strip)
-        val suggestionScroll = HorizontalScrollView(this).apply {
+        // စာစရိုက်မှသာ ပေါ်လာမည့် ကြိုတင်ခန့်မှန်းစာ (Predictive Text Strip)
+        suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding((6 * density).toInt(), (4 * density).toInt(), (6 * density).toInt(), 0)
+            visibility = View.GONE
         }
         suggestionContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
