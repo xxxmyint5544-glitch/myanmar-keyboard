@@ -287,6 +287,9 @@ class MyanmarKeyboardService : InputMethodService() {
     private lateinit var quickPanelContainer: LinearLayout
     private lateinit var quickPhrasesContainer: LinearLayout
 
+    private var shiftButtonRef: Button? = null
+    private val letterButtons = mutableListOf<Pair<Button, KeyModel>>()
+
     private val repeatDeleteRunnable = object : Runnable {
         override fun run() {
             if (!isDeletingHeld) return
@@ -321,8 +324,20 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun refresh() {
         try {
+            shiftButtonRef = null
+            letterButtons.clear()
             setInputView(buildKeyboard())
         } catch (_: Exception) {
+        }
+    }
+
+    private fun updateShiftVisualFast() {
+        shiftButtonRef?.text = if (isShift) "⬆" else "⇧"
+        if (currentLang == InputLang.ENGLISH && mode == Mode.LETTERS) {
+            for ((btn, key) in letterButtons) {
+                val base = key.output.ifEmpty { key.label }
+                btn.text = if (isShift) base.uppercase() else base.lowercase()
+            }
         }
     }
 
@@ -390,42 +405,42 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun paletteFor(theme: KeyboardTheme): ThemePalette {
         return when (theme) {
             KeyboardTheme.CLASSIC_DARK -> ThemePalette(
-                keyboardBg = Color.parseColor("#141821"),
-                keyNormal = Color.parseColor("#252B38"),
-                keyNormalPressed = Color.parseColor("#3A4357"),
-                keySpecial = Color.parseColor("#1D222D"),
-                keySpecialPressed = Color.parseColor("#2E3647"),
-                keyText = Color.parseColor("#F5F7FA"),
+                keyboardBg = Color.parseColor("#11151E"),
+                keyNormal = Color.parseColor("#272E3D"),
+                keyNormalPressed = Color.parseColor("#3E4961"),
+                keySpecial = Color.parseColor("#1B2230"),
+                keySpecialPressed = Color.parseColor("#2F3A52"),
+                keyText = Color.parseColor("#FFFFFF"),
                 keySpecialText = Color.parseColor("#93C5FD"),
-                strokeColor = Color.parseColor("#2F3748")
+                strokeColor = Color.parseColor("#374151")
             )
             KeyboardTheme.MYANMAR_GOLD -> ThemePalette(
-                keyboardBg = Color.parseColor("#1F1610"),
-                keyNormal = Color.parseColor("#36261B"),
-                keyNormalPressed = Color.parseColor("#523928"),
-                keySpecial = Color.parseColor("#2A1D14"),
-                keySpecialPressed = Color.parseColor("#422E20"),
-                keyText = Color.parseColor("#FFF8EB"),
+                keyboardBg = Color.parseColor("#1C130D"),
+                keyNormal = Color.parseColor("#3B291C"),
+                keyNormalPressed = Color.parseColor("#573C29"),
+                keySpecial = Color.parseColor("#2B1D14"),
+                keySpecialPressed = Color.parseColor("#452F21"),
+                keyText = Color.parseColor("#FFFBEB"),
                 keySpecialText = Color.parseColor("#FBBF24"),
-                strokeColor = Color.parseColor("#4A3425")
+                strokeColor = Color.parseColor("#573C29")
             )
             KeyboardTheme.THAI_BLUE -> ThemePalette(
-                keyboardBg = Color.parseColor("#0F1D2E"),
-                keyNormal = Color.parseColor("#1C334F"),
-                keyNormalPressed = Color.parseColor("#2B4D75"),
-                keySpecial = Color.parseColor("#15273D"),
-                keySpecialPressed = Color.parseColor("#223D5E"),
+                keyboardBg = Color.parseColor("#0C1826"),
+                keyNormal = Color.parseColor("#1E3857"),
+                keyNormalPressed = Color.parseColor("#2E5380"),
+                keySpecial = Color.parseColor("#15283E"),
+                keySpecialPressed = Color.parseColor("#233F61"),
                 keyText = Color.parseColor("#F0F9FF"),
                 keySpecialText = Color.parseColor("#67E8F9"),
-                strokeColor = Color.parseColor("#274569")
+                strokeColor = Color.parseColor("#2E5380")
             )
         }
     }
 
     private fun createKeyDrawable(fillColor: Int, pressedColor: Int, strokeColor: Int): StateListDrawable {
         val density = resources.displayMetrics.density
-        val radius = 5 * density
-        val strokeWidth = (1 * density).toInt().coerceAtLeast(1)
+        val radius = 5.5f * density
+        val strokeWidth = (1.2f * density).toInt().coerceAtLeast(1)
 
         val normalShape = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -447,7 +462,7 @@ class MyanmarKeyboardService : InputMethodService() {
         }
     }
 
-    private fun applyThickBoldText(view: TextView, strokeWidthDp: Float = 0.85f) {
+    private fun applyThickBoldText(view: TextView, strokeWidthDp: Float = 1.0f) {
         val density = resources.displayMetrics.density
         view.typeface = Typeface.DEFAULT_BOLD
         view.paint.apply {
@@ -508,12 +523,12 @@ class MyanmarKeyboardService : InputMethodService() {
             for (word in matches) {
                 val chip = Button(this).apply {
                     text = word
-                    textSize = 14f
+                    textSize = 14.5f
                     isAllCaps = false
                     maxLines = 1
                     setTextColor(palette.keyText)
                     setPadding((9 * density).toInt(), 0, (9 * density).toInt(), 0)
-                    applyThickBoldText(this, strokeWidthDp = 0.75f)
+                    applyThickBoldText(this, strokeWidthDp = 0.8f)
                     background = createKeyDrawable(palette.keySpecial, palette.keyNormalPressed, palette.strokeColor)
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -736,7 +751,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.keyboardBg)
-            val bottomPad = (4 * density).toInt()
+            val bottomPad = (5 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
 
@@ -825,9 +840,9 @@ class MyanmarKeyboardService : InputMethodService() {
                         val row3 = if (isShift) MyanmarLayout.lettersRow3Shift else MyanmarLayout.lettersRow3
                         val row4 = if (isShift) MyanmarLayout.lettersRow4Shift else MyanmarLayout.lettersRow4
 
-                        container.addView(buildRow(row2, palette))
-                        container.addView(buildRow(row3, palette))
-                        container.addView(buildRow(shiftRow(row4), palette))
+                        container.addView(buildRow(row2, palette, trackLetters = true))
+                        container.addView(buildRow(row3, palette, trackLetters = true))
+                        container.addView(buildRow(shiftRow(row4), palette, trackLetters = true))
                         container.addView(buildRow(bottomRow(), palette))
                     }
 
@@ -837,10 +852,10 @@ class MyanmarKeyboardService : InputMethodService() {
                         val row3 = if (isShift) MyanmarLayout.thaiRow3Shift else MyanmarLayout.thaiRow2
                         val row4 = if (isShift) MyanmarLayout.thaiRow4Shift else MyanmarLayout.thaiRow3
 
-                        container.addView(buildRow(topRow, palette))
-                        container.addView(buildRow(row2, palette))
-                        container.addView(buildRow(row3, palette))
-                        container.addView(buildRow(shiftRow(row4), palette))
+                        container.addView(buildRow(topRow, palette, trackLetters = true))
+                        container.addView(buildRow(row2, palette, trackLetters = true))
+                        container.addView(buildRow(row3, palette, trackLetters = true))
+                        container.addView(buildRow(shiftRow(row4), palette, trackLetters = true))
                         container.addView(buildRow(bottomRow(), palette))
                     }
 
@@ -849,9 +864,9 @@ class MyanmarKeyboardService : InputMethodService() {
                         val row2 = if (isShift) MyanmarLayout.englishRow2Shift else MyanmarLayout.englishRow2
                         val row3 = if (isShift) MyanmarLayout.englishRow3Shift else MyanmarLayout.englishRow3
 
-                        container.addView(buildRow(row1, palette))
-                        container.addView(buildRow(row2, palette))
-                        container.addView(buildRow(shiftRow(row3), palette))
+                        container.addView(buildRow(row1, palette, trackLetters = true))
+                        container.addView(buildRow(row2, palette, trackLetters = true))
+                        container.addView(buildRow(shiftRow(row3), palette, trackLetters = true))
                         container.addView(buildRow(bottomRow(), palette))
                     }
                 }
@@ -896,7 +911,7 @@ class MyanmarKeyboardService : InputMethodService() {
     ): LinearLayout {
         val density = resources.displayMetrics.density
         val rowPaddingPx = (2.5f * density).toInt().coerceAtLeast(1)
-        val keyHeightPx = (38 * density).toInt()
+        val keyHeightPx = (39 * density).toInt()
         val marginPx = (1.5f * density).toInt().coerceAtLeast(1)
         val horizontalPad = (1 * density).toInt()
 
@@ -925,8 +940,8 @@ class MyanmarKeyboardService : InputMethodService() {
                     KeyModel(sendText, action = KeyAction.SEND, flexWeight = 1.5f)
                 ),
                 palette,
-                customHeightDp = 38,
-                customTextSize = 12f
+                customHeightDp = 39,
+                customTextSize = 12.5f
             )
         }
 
@@ -992,12 +1007,12 @@ class MyanmarKeyboardService : InputMethodService() {
             val isQuickBtn = idx == 2
             val btn = Button(this).apply {
                 text = label
-                textSize = if (hasExtraKeys) 13f else 12f
+                textSize = if (hasExtraKeys) 13.5f else 12.5f
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = null
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                applyThickBoldText(this, strokeWidthDp = 0.75f)
+                applyThickBoldText(this, strokeWidthDp = 0.8f)
                 background = if (isQuickBtn && isQuickPanelOpen) {
                     createKeyDrawable(Color.parseColor("#0284C7"), Color.parseColor("#0369A1"), Color.parseColor("#38BDF8"))
                 } else {
@@ -1031,12 +1046,12 @@ class MyanmarKeyboardService : InputMethodService() {
         for (key in extraRightKeys) {
             val btn = Button(this).apply {
                 text = key.label
-                textSize = 19.5f
+                textSize = 21f
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = null
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                applyThickBoldText(this, strokeWidthDp = 1.0f)
+                applyThickBoldText(this, strokeWidthDp = 1.1f)
                 background = createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
                 setTextColor(palette.keyText)
                 layoutParams = LinearLayout.LayoutParams(0, keyHeightPx, 1f).apply {
@@ -1176,8 +1191,9 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        customHeightDp: Int = 39,
-        customTextSize: Float? = null
+        customHeightDp: Int = 40,
+        customTextSize: Float? = null,
+        trackLetters: Boolean = false
     ): LinearLayout {
         val density = resources.displayMetrics.density
         val rowPaddingPx = (2 * density).toInt().coerceAtLeast(1)
@@ -1196,14 +1212,23 @@ class MyanmarKeyboardService : InputMethodService() {
             val isMultiCharMyanmar = key.action == KeyAction.NONE && key.label.length > 1
             val isSingleCharKey = key.label.length == 1 && key.action == KeyAction.NONE
             val isEnterKey = key.action == KeyAction.ENTER
+            val isShiftKey = key.action == KeyAction.SHIFT
+
+            val displayLabel = if (trackLetters && currentLang == InputLang.ENGLISH && key.action == KeyAction.NONE) {
+                val base = key.output.ifEmpty { key.label }
+                if (isShift) base.uppercase() else base.lowercase()
+            } else {
+                key.label
+            }
 
             val btn = Button(this).apply {
-                text = key.label
+                text = displayLabel
                 textSize = customTextSize ?: when {
-                    isEnterKey -> 16.5f
-                    isSingleCharKey -> 19.5f
-                    isMultiCharMyanmar -> 14f
-                    else -> 13f
+                    isShiftKey -> 17f
+                    isEnterKey -> 17f
+                    isSingleCharKey -> 21f
+                    isMultiCharMyanmar -> 14.5f
+                    else -> 13.5f
                 }
                 isAllCaps = false
                 maxLines = 1
@@ -1211,10 +1236,11 @@ class MyanmarKeyboardService : InputMethodService() {
                 setPadding(horizontalPad, 0, horizontalPad, 0)
 
                 val strokeDp = when {
-                    isEnterKey -> 0.95f
-                    isSingleCharKey -> 1.0f
-                    isMultiCharMyanmar -> 0.85f
-                    else -> 0.75f
+                    isShiftKey -> 1.0f
+                    isEnterKey -> 1.0f
+                    isSingleCharKey -> 1.1f
+                    isMultiCharMyanmar -> 0.9f
+                    else -> 0.8f
                 }
                 applyThickBoldText(this, strokeWidthDp = strokeDp)
 
@@ -1223,6 +1249,8 @@ class MyanmarKeyboardService : InputMethodService() {
                         createKeyDrawable(Color.parseColor("#991B1B"), Color.parseColor("#7F1D1D"), Color.parseColor("#B91C1C"))
                     key.action == KeyAction.SEND && isListening ->
                         createKeyDrawable(Color.parseColor("#047857"), Color.parseColor("#065F46"), Color.parseColor("#059669"))
+                    isShiftKey ->
+                        createKeyDrawable(Color.parseColor("#334155"), Color.parseColor("#475569"), Color.parseColor("#94A3B8"))
                     isEnterKey ->
                         createKeyDrawable(Color.parseColor("#0284C7"), Color.parseColor("#0369A1"), Color.parseColor("#38BDF8"))
                     isSpecial ->
@@ -1232,11 +1260,17 @@ class MyanmarKeyboardService : InputMethodService() {
                 }
                 setTextColor(
                     when {
-                        isStopOrSend || isEnterKey -> Color.WHITE
+                        isStopOrSend || isEnterKey || isShiftKey -> Color.WHITE
                         isSpecial -> palette.keySpecialText
                         else -> palette.keyText
                     }
                 )
+            }
+
+            if (isShiftKey) {
+                shiftButtonRef = btn
+            } else if (trackLetters && key.action == KeyAction.NONE) {
+                letterButtons.add(btn to key)
             }
 
             val params = LinearLayout.LayoutParams(0, keyHeightPx, key.flexWeight).apply {
@@ -1315,7 +1349,7 @@ class MyanmarKeyboardService : InputMethodService() {
         try {
             val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             @Suppress("DEPRECATION")
-            vibrator?.vibrate(15)
+            vibrator?.vibrate(12)
         } catch (_: Exception) {
         }
     }
@@ -1368,7 +1402,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SHIFT -> {
                 isShift = !isShift
-                refresh()
+                updateShiftVisualFast()
             }
 
             KeyAction.SPACE -> {
@@ -1456,7 +1490,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
                 if (isShift && !isEng) {
                     isShift = false
-                    refresh()
+                    updateShiftVisualFast()
                 } else {
                     mainHandler.post { updateSuggestions() }
                 }
