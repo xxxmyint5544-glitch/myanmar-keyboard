@@ -767,8 +767,16 @@ class MyanmarKeyboardService : InputMethodService() {
 
         container.addView(clipboardBar)
 
+        val showMyanmarTopCombined = (mode == Mode.LETTERS && currentLang == InputLang.MYANMAR)
         container.addView(
-            buildTopToolbarRow(palette)
+            buildTopToolbarRow(
+                palette = palette,
+                extraRightKeys = if (showMyanmarTopCombined) {
+                    if (isShift) MyanmarLayout.topRightLettersShift else MyanmarLayout.topRightLetters
+                } else {
+                    emptyList()
+                }
+            )
         )
 
         quickPanelContainer = buildQuickPanel(palette)
@@ -860,10 +868,13 @@ class MyanmarKeyboardService : InputMethodService() {
         return container
     }
 
-    private fun buildTopToolbarRow(palette: ThemePalette): LinearLayout {
+    private fun buildTopToolbarRow(
+        palette: ThemePalette,
+        extraRightKeys: List<KeyModel> = emptyList()
+    ): LinearLayout {
         val density = resources.displayMetrics.density
-        val rowPaddingPx = (3 * density).toInt()
-        val keyHeightPx = (34 * density).toInt()
+        val rowPaddingPx = (2.5f * density).toInt().coerceAtLeast(1)
+        val keyHeightPx = (36 * density).toInt()
         val marginPx = (1.5f * density).toInt().coerceAtLeast(1)
         val horizontalPad = (1 * density).toInt()
 
@@ -892,18 +903,19 @@ class MyanmarKeyboardService : InputMethodService() {
                     KeyModel(sendText, action = KeyAction.SEND, flexWeight = 1.5f)
                 ),
                 palette,
-                customHeightDp = 34,
+                customHeightDp = 36,
                 customTextSize = 11.5f
             )
         }
 
-        val voiceLabel = when {
+        val hasExtraKeys = extraRightKeys.isNotEmpty()
+        val voiceLabel = if (hasExtraKeys) "🎙️" else when {
             isThaiVoice -> "🎙️ ไทย"
             isEngVoice -> "🎙️ Eng"
             else -> "🎙️ မြန်မာ"
         }
 
-        val translateLabel = when {
+        val translateLabel = if (hasExtraKeys) "🌍" else when {
             isThaiVoice -> when (translateTarget) {
                 "my" -> "🌍 แปลพม่า"
                 "en" -> "🌍 แปล Eng"
@@ -921,29 +933,33 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
 
-        val quickLabel = if (isQuickPanelOpen) {
+        val quickLabel = if (hasExtraKeys) {
+            if (isQuickPanelOpen) "✕" else "⚡"
+        } else if (isQuickPanelOpen) {
             if (isThaiVoice) "⚡ ปิด" else "⚡ ပိတ်"
         } else {
             if (isThaiVoice) "⚡ ด่วน" else "⚡ အမြန်"
         }
-        val cleanLabel = if (isThaiVoice) "✨ จัด" else "✨ ညှိ"
+
+        val cleanLabel = if (hasExtraKeys) "✨" else if (isThaiVoice) "✨ จัด" else "✨ ညှိ"
         val emojiLabel = "😊"
 
+        val toolWeight = if (hasExtraKeys) 0.92f else 1.1f
         val items = listOf(
-            Triple(voiceLabel, 1.15f) {
+            Triple(voiceLabel, toolWeight) {
                 toggleVoiceListening()
             },
-            Triple(translateLabel, 1.25f) {
+            Triple(translateLabel, toolWeight) {
                 performTranslate()
             },
-            Triple(quickLabel, 1.1f) {
+            Triple(quickLabel, toolWeight) {
                 isQuickPanelOpen = !isQuickPanelOpen
                 refresh()
             },
-            Triple(cleanLabel, 0.9f) {
+            Triple(cleanLabel, if (hasExtraKeys) 0.85f else 0.9f) {
                 cleanCurrentText()
             },
-            Triple(emojiLabel, 0.8f) {
+            Triple(emojiLabel, if (hasExtraKeys) 0.85f else 0.8f) {
                 pendingEVowel = false
                 mode = if (mode == Mode.EMOJI) Mode.LETTERS else Mode.EMOJI
                 refresh()
@@ -954,12 +970,12 @@ class MyanmarKeyboardService : InputMethodService() {
             val isQuickBtn = idx == 2
             val btn = Button(this).apply {
                 text = label
-                textSize = 11f
+                textSize = if (hasExtraKeys) 12f else 11f
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = null
                 setPadding(horizontalPad, 0, horizontalPad, 0)
-                applyThickBoldText(this, strokeWidthDp = 0.6f)
+                applyThickBoldText(this, strokeWidthDp = 0.65f)
                 background = if (isQuickBtn && isQuickPanelOpen) {
                     createKeyDrawable(Color.parseColor("#0284C7"), Color.parseColor("#0369A1"), Color.parseColor("#38BDF8"))
                 } else {
@@ -985,6 +1001,28 @@ class MyanmarKeyboardService : InputMethodService() {
                         cycleTranslateTarget()
                         true
                     }
+                }
+            }
+            row.addView(btn)
+        }
+
+        for (key in extraRightKeys) {
+            val btn = Button(this).apply {
+                text = key.label
+                textSize = 17f
+                isAllCaps = false
+                maxLines = 1
+                ellipsize = null
+                setPadding(horizontalPad, 0, horizontalPad, 0)
+                applyThickBoldText(this, strokeWidthDp = 0.85f)
+                background = createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
+                setTextColor(palette.keyText)
+                layoutParams = LinearLayout.LayoutParams(0, keyHeightPx, 1f).apply {
+                    setMargins(marginPx, marginPx, marginPx, marginPx)
+                }
+                setOnClickListener {
+                    vibrate()
+                    onKey(key)
                 }
             }
             row.addView(btn)
