@@ -1,29 +1,5 @@
 package com.myanmar.keyboard
 
-enum class KeyAction {
-    NONE,
-    BACKSPACE,
-    SHIFT,
-    SPACE,
-    ENTER,
-    SWITCH_TO_NUMBERS,
-    SWITCH_TO_SYMBOLS,
-    SWITCH_TO_LETTERS,
-    SWITCH_TO_EMOJI,
-    SWITCH_LANGUAGE,
-    VOICE,
-    TRANSLATE,
-    SWITCH_KEYBOARD,
-    SEND
-}
-
-data class KeyModel(
-    val label: String,
-    val output: String = "",
-    val action: KeyAction = KeyAction.NONE,
-    val flexWeight: Float = 1f
-)
-
 object MyanmarLayout {
 
     // Top-right 5 Myanmar keys sitting alongside the 5 toolbar buttons (10-item top row)
