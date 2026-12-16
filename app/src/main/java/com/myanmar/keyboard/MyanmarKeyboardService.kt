@@ -74,11 +74,12 @@ class MyanmarKeyboardService : InputMethodService() {
             "အဆင်ပြေလား", "အဆင်ပြေပါတယ်", "ဘာလုပ်နေလဲ", "ထမင်းစားပြီးပြီလား", "ထမင်းစားတော့မယ်",
             "ခဏစောင့်ပါ", "ခဏနောက်ကျမယ်", "နားလည်ပါတယ်", "တောင်းပန်ပါတယ်", "ကိစ္စမရှိပါဘူး",
             "ဂရုစိုက်ပါ", "ဂရုစိုက်နော်", "ပြန်တွေ့မယ်နော်", "အလုပ်လုပ်နေတယ်", "အလုပ်ဆင်းပြီ",
-            "ဘယ်မှာလဲ", "ဘယ်ရောက်နေပြီလဲ", "ဘယ်အချိန်လဲ", "ဘယ်လောက်လဲ", "ရပါတယ်", "မရပါဘူး",
-            "ချစ်တယ်", "အရမ်းချစ်တယ်", "လွမ်းတယ်", "အရမ်းလွမ်းတယ်", "သတိရတယ်",
-            "ပျော်ရွှင်ပါစေ", "ကျန်းမာပါစေ", "အောင်မြင်ပါစေ", "အိမ်ပြန်ရောက်ပြီ", "အိမ်ပြန်လာနေပြီ",
-            "အခုလာနေပြီ", "ဖုန်းဆက်လိုက်မယ်", "ဖုန်းပြန်ဆက်ပေးပါ", "စာပို့လိုက်မယ်", "အရေးကြီးကိစ္စရှိလို့ပါ",
-            "ခလေးတွေနေကောင်းလား", "ဘာဟင်းချက်ထားလဲ", "အိပ်တော့မယ်နော်", "မနက်ဖြန်တွေ့မယ်"
+            "အလုပ်ထဲရောက်နေပြီ", "ဘယ်မှာလဲ", "ဘယ်ရောက်နေပြီလဲ", "ဘယ်အချိန်လဲ", "ဘယ်လောက်လဲ",
+            "ရပါတယ်", "မရပါဘူး", "ချစ်တယ်", "အရမ်းချစ်တယ်", "လွမ်းတယ်", "အရမ်းလွမ်းတယ်",
+            "သတိရတယ်", "ပျော်ရွှင်ပါစေ", "ကျန်းမာပါစေ", "အောင်မြင်ပါစေ", "အိမ်ပြန်ရောက်ပြီ",
+            "အိမ်ပြန်လာနေပြီ", "အခုလာနေပြီ", "ဖုန်းဆက်လိုက်မယ်", "ဖုန်းပြန်ဆက်ပေးပါ", "စာပို့လိုက်မယ်",
+            "အရေးကြီးကိစ္စရှိလို့ပါ", "ခလေးတွေနေကောင်းလား", "ဘာဟင်းချက်ထားလဲ", "အိပ်တော့မယ်နော်",
+            "မနက်ဖြန်တွေ့မယ်"
         )
 
         private val THAI_DICTIONARY = listOf(
@@ -86,7 +87,7 @@ class MyanmarKeyboardService : InputMethodService() {
             "ไม่เป็นไร", "ขอโทษครับ", "ขอโทษค่ะ", "เข้าใจแล้ว", "ไม่เข้าใจ",
             "ทำอะไรอยู่", "กินข้าวหรือยัง", "รอสักครู่", "อยู่ที่ไหน", "ราคาเท่าไหร่",
             "ได้ครับ", "ไม่ได้", "ทำงานอยู่", "กำลังไป", "ถึงบ้านแล้ว",
-            "เลิกงานแล้ว", "กำลังกลับบ้าน", "มีธุระด่วน", "โทรกลับด้วยนะ"
+            "ถึงที่ทำงานแล้ว", "เลิกงานแล้ว", "กำลังกลับบ้าน", "มีธุระด่วน", "โทรกลับด้วยนะ"
         )
 
         private val ENGLISH_DICTIONARY = listOf(
@@ -94,7 +95,8 @@ class MyanmarKeyboardService : InputMethodService() {
             "Please", "Sorry", "No problem", "Okay", "Where are you?",
             "What are you doing?", "Wait a moment", "I understand", "Take care", "See you",
             "Good morning", "Good night", "I am working", "On my way", "Call me",
-            "I miss you", "I love you", "I am home", "Finished work", "Urgent matter"
+            "I miss you", "I love you", "I am home", "At work now", "Finished work",
+            "Urgent matter"
         )
 
         private val QUICK_CATEGORIES_MY = listOf(
@@ -115,9 +117,10 @@ class MyanmarKeyboardService : InputMethodService() {
 
         private val QUICK_PHRASES_MY = mapOf(
             0 to listOf(
+                "အခု အလုပ်ထဲရောက်နေပါပြီ",
+                "အလုပ်ထဲမှာ အလုပ်လုပ်နေပါတယ် စိတ်မပူပါနဲ့",
                 "နေကောင်းကြလား အမေနဲ့အဖေ",
                 "ထမင်းစားပြီးကြပြီလား",
-                "အလုပ်ထဲမှာ အဆင်ပြေပါတယ် စိတ်မပူပါနဲ့",
                 "အိမ်ပြန်ရောက်ပါပြီ",
                 "ကျန်းမာရေး ဂရုစိုက်ကြပါနော်",
                 "အားလုံးကို သတိရနေပါတယ်",
@@ -168,6 +171,8 @@ class MyanmarKeyboardService : InputMethodService() {
 
         private val QUICK_PHRASES_TH = mapOf(
             0 to listOf(
+                "ตอนนี้ถึงที่ทำงานแล้วครับ/ค่ะ",
+                "กำลังทำงานอยู่ที่ทำงาน ไม่ต้องเป็นห่วงนะ",
                 "สบายดีไหมครับ/ค่ะ",
                 "กินข้าวหรือยังครับ/ค่ะ",
                 "ถึงบ้านแล้วครับ/ค่ะ",
@@ -521,6 +526,36 @@ class MyanmarKeyboardService : InputMethodService() {
         ic.commitText(word + suffix, 1)
         ic.endBatchEdit()
         mainHandler.post { updateSuggestions() }
+    }
+
+    private fun cleanCurrentText() {
+        val ic = currentInputConnection ?: return
+        val before = try {
+            ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        if (before.isBlank()) {
+            Toast.makeText(this, "ညှိပေးရန် စာသားရိုက်ထည့်ပါဦး", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val cleaned = before
+            .replace(Regex("[ \t]{2,}"), " ")
+            .replace(Regex(" *\n *"), "\n")
+            .trimStart()
+
+        if (cleaned == before) {
+            Toast.makeText(this, "စာသား သပ်ရပ်နေပါပြီ ✨", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(before.length, 0)
+        ic.commitText(cleaned, 1)
+        ic.endBatchEdit()
+        mainHandler.post { updateSuggestions() }
+        Toast.makeText(this, "စာသားကို သပ်ရပ်အောင် ညှိပေးလိုက်ပါပြီ ✨", Toast.LENGTH_SHORT).show()
     }
 
     private fun moveCursor(offset: Int) {
@@ -895,29 +930,33 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
 
+        val cleanLabel = if (isThaiVoice) "✨ จัด" else "✨ ညှိ"
         val quickLabel = if (isQuickPanelOpen) {
             if (isThaiVoice) "⚡ ปิด" else "⚡ ပိတ်"
         } else {
-            if (isThaiVoice) "⚡ ข้อความด่วน" else "⚡ အမြန်စာ"
+            if (isThaiVoice) "⚡ ด่วน" else "⚡ အမြန်"
         }
         val emojiLabel = "😊"
 
         val items = listOf(
-            Triple(kbLabel, 1.05f) {
+            Triple(kbLabel, 1.0f) {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                 imm.showInputMethodPicker()
             },
-            Triple(voiceLabel, 1.15f) {
+            Triple(voiceLabel, 1.05f) {
                 toggleVoiceListening()
             },
-            Triple(translateLabel, 1.15f) {
+            Triple(translateLabel, 1.1f) {
                 performTranslate()
             },
-            Triple(quickLabel, 1.15f) {
+            Triple(cleanLabel, 0.85f) {
+                cleanCurrentText()
+            },
+            Triple(quickLabel, 1.0f) {
                 isQuickPanelOpen = !isQuickPanelOpen
                 refresh()
             },
-            Triple(emojiLabel, 0.75f) {
+            Triple(emojiLabel, 0.7f) {
                 pendingEVowel = false
                 mode = if (mode == Mode.EMOJI) Mode.LETTERS else Mode.EMOJI
                 refresh()
@@ -925,10 +964,10 @@ class MyanmarKeyboardService : InputMethodService() {
         )
 
         items.forEachIndexed { idx, (label, weight, action) ->
-            val isQuickBtn = idx == 3
+            val isQuickBtn = idx == 4
             val btn = Button(this).apply {
                 text = label
-                textSize = 11.5f
+                textSize = 11f
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = null
