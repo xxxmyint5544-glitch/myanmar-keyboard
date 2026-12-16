@@ -70,26 +70,92 @@ class MyanmarKeyboardService : InputMethodService() {
         private val VOWEL_REGEX = Regex("[ါာိီုူဲောော်ိုံ]")
 
         private val MYANMAR_DICTIONARY = listOf(
-            "မင်္ဂလာပါ", "နေကောင်းလား", "ကျေးဇူးတင်ပါတယ်", "ဟုတ်ကဲ့ပါ", "မဟုတ်ပါဘူး",
-            "အဆင်ပြေလား", "ဘာလုပ်နေလဲ", "ထမင်းစားပြီးပြီလား", "ခဏစောင့်ပါ", "နားလည်ပါတယ်",
-            "တောင်းပန်ပါတယ်", "ကိစ္စမရှိပါဘူး", "ဂရုစိုက်ပါ", "ပြန်တွေ့မယ်နော်", "အလုပ်လုပ်နေတယ်",
-            "ဘယ်မှာလဲ", "ဘယ်အချိန်လဲ", "ဘယ်လောက်လဲ", "ရပါတယ်", "မရပါဘူး",
-            "ချစ်တယ်", "လွမ်းတယ်", "ပျော်ရွှင်ပါစေ", "ကျန်းမာပါစေ", "အောင်မြင်ပါစေ",
-            "သတိရတယ်", "အိမ်ပြန်ရောက်ပြီ", "အခုလာနေပြီ", "ဖုန်းဆက်လိုက်မယ်", "စာပို့လိုက်မယ်"
+            "မင်္ဂလာပါ", "နေကောင်းလား", "နေကောင်းကြလား", "ကျေးဇူးတင်ပါတယ်", "ဟုတ်ကဲ့ပါ", "မဟုတ်ပါဘူး",
+            "အဆင်ပြေလား", "အဆင်ပြေပါတယ်", "ဘာလုပ်နေလဲ", "ထမင်းစားပြီးပြီလား", "ထမင်းစားတော့မယ်",
+            "ခဏစောင့်ပါ", "ခဏနောက်ကျမယ်", "နားလည်ပါတယ်", "တောင်းပန်ပါတယ်", "ကိစ္စမရှိပါဘူး",
+            "ဂရုစိုက်ပါ", "ဂရုစိုက်နော်", "ပြန်တွေ့မယ်နော်", "အလုပ်လုပ်နေတယ်", "အလုပ်ဆင်းပြီ",
+            "ဘယ်မှာလဲ", "ဘယ်ရောက်နေပြီလဲ", "ဘယ်အချိန်လဲ", "ဘယ်လောက်လဲ", "ရပါတယ်", "မရပါဘူး",
+            "ချစ်တယ်", "အရမ်းချစ်တယ်", "လွမ်းတယ်", "အရမ်းလွမ်းတယ်", "သတိရတယ်",
+            "ပျော်ရွှင်ပါစေ", "ကျန်းမာပါစေ", "အောင်မြင်ပါစေ", "အိမ်ပြန်ရောက်ပြီ", "အိမ်ပြန်လာနေပြီ",
+            "အခုလာနေပြီ", "ဖုန်းဆက်လိုက်မယ်", "ဖုန်းပြန်ဆက်ပေးပါ", "စာပို့လိုက်မယ်", "အရေးကြီးကိစ္စရှိလို့ပါ",
+            "ခလေးတွေနေကောင်းလား", "ဘာဟင်းချက်ထားလဲ", "အိပ်တော့မယ်နော်", "မနက်ဖြန်တွေ့မယ်"
         )
 
         private val THAI_DICTIONARY = listOf(
             "สวัสดีครับ", "สวัสดีค่ะ", "สบายดีไหม", "ขอบคุณครับ", "ขอบคุณค่ะ",
             "ไม่เป็นไร", "ขอโทษครับ", "ขอโทษค่ะ", "เข้าใจแล้ว", "ไม่เข้าใจ",
             "ทำอะไรอยู่", "กินข้าวหรือยัง", "รอสักครู่", "อยู่ที่ไหน", "ราคาเท่าไหร่",
-            "ได้ครับ", "ไม่ได้", "ทำงานอยู่", "กำลังไป", "ถึงบ้านแล้ว"
+            "ได้ครับ", "ไม่ได้", "ทำงานอยู่", "กำลังไป", "ถึงบ้านแล้ว",
+            "เลิกงานแล้ว", "กำลังกลับบ้าน", "มีธุระด่วน", "โทรกลับด้วยนะ"
         )
 
         private val ENGLISH_DICTIONARY = listOf(
             "Hello", "How are you?", "Thank you", "Yes", "No",
             "Please", "Sorry", "No problem", "Okay", "Where are you?",
             "What are you doing?", "Wait a moment", "I understand", "Take care", "See you",
-            "Good morning", "Good night", "I am working", "On my way", "Call me"
+            "Good morning", "Good night", "I am working", "On my way", "Call me",
+            "I miss you", "I love you", "I am home", "Finished work", "Urgent matter"
+        )
+
+        private val QUICK_CATEGORIES = listOf(
+            "👨‍👩‍👧‍👦 မိသားစု",
+            "❤️ ချစ်သူ",
+            "💑 အိမ်ထောင်ဖက်",
+            "🤝 သူငယ်ချင်း",
+            "🚨 အရေးကြီး"
+        )
+
+        private val QUICK_PHRASES_MAP = mapOf(
+            0 to listOf(
+                "နေကောင်းကြလား အမေနဲ့အဖေ",
+                "ထမင်းစားပြီးကြပြီလား",
+                "အလုပ်ထဲမှာ အဆင်ပြေပါတယ် စိတ်မပူပါနဲ့",
+                "အိမ်ပြန်ရောက်ပါပြီ",
+                "ကျန်းမာရေး ဂရုစိုက်ကြပါနော်",
+                "အားလုံးကို သတိရနေပါတယ်",
+                "ဖုန်းအားရင် ပြန်ဆက်လိုက်မယ်နော်",
+                "ငွေလွှဲလိုက်ပြီနော် စစ်ကြည့်ပါဦး"
+            ),
+            1 to listOf(
+                "အရမ်းလွမ်းနေပြီနော် ❤️",
+                "ချစ်တယ် အမြဲတမ်း သတိရနေတယ်",
+                "ထမင်းစားပြီးပြီလား ဘာနဲ့စားလဲ",
+                "အလုပ်ပင်ပန်းနေပြီလား ဂရုစိုက်နော်",
+                "အခု အလုပ်နားနေပြီ စာပြန်လို့ရပြီ",
+                "အိပ်တော့မယ်နော် ကောင်းသောညပါ ❤️",
+                "မနက်ဖြန် တွေ့ကြမယ်နော်",
+                "စိတ်မကောက်ပါနဲ့နော် ချစ်လို့ပြောတာပါ"
+            ),
+            2 to listOf(
+                "အလုပ်ဆင်းပြီ အိမ်ပြန်လာနေပြီနော်",
+                "ဒီနေ့ ဘာဟင်းချက်ထားလဲ",
+                "ခလေးတွေရော နေကောင်းကြလား",
+                "အပြန်ကျရင် ဘာဝယ်ခဲ့ရမလဲ",
+                "ဒီနေ့ အချိန်ပို (OT) နည်းနည်းဆင်းရမယ်",
+                "အိမ်ပြန်နောက်ကျမယ်နော် စိတ်မပူနဲ့",
+                "အိမ်ရောက်ရင် ဖုန်းဆက်လိုက်နော်",
+                "ပင်ပန်းနေပြီလား နားနားနေနေ လုပ်နော်"
+            ),
+            3 to listOf(
+                "ဘယ်ရောက်နေပြီလဲ သူငယ်ချင်း",
+                "ထမင်းသွားစားမယ် လာခဲ့တော့",
+                "အလုပ်ဆင်းတော့မလား အတူတူပြန်မယ်",
+                "ခဏစောင့်ဦးနော် အခုထွက်လာပြီ",
+                "ဒီနေ့ အလုပ်ရှုပ်နေလား",
+                "အဆင်ပြေရဲ့လား အကူအညီလိုရင်ပြော",
+                "မနက်ဖြန် အလုပ်ရှိလား",
+                "ကျေးဇူးပဲ သူငယ်ချင်း"
+            ),
+            4 to listOf(
+                "🚨 အခု အမြန်လာနေပါပြီ",
+                "🚨 လမ်းပိတ်နေလို့ ခဏနောက်ကျပါမယ်",
+                "🚨 အရေးကြီးကိစ္စရှိလို့ ခဏခွင့်ပြုပါ",
+                "🚨 ဖုန်းခဏ အမြန်ပြန်ဆက်ပေးပါ",
+                "🚨 အခုချက်ချင်း လာခဲ့ပါ",
+                "🚨 စက်/အလုပ်ပိုင်း အဆင်ပြေသွားပါပြီ",
+                "🚨 ขอโทษครับ มาสายนิดหน่อย (ခဏနောက်ကျပါမယ်)",
+                "🚨 มีธุระด่วนครับ (အရေးကြီးကိစ္စရှိပါတယ်)"
+            )
         )
 
         fun applyTheme(theme: KeyboardTheme) {
@@ -120,6 +186,9 @@ class MyanmarKeyboardService : InputMethodService() {
     private var isListening = false
     private var hasCommittedVoiceResult = false
 
+    private var isQuickPanelOpen = false
+    private var selectedQuickCategory = 0
+
     private var pendingEVowel = false
 
     private var speechRecognizer: SpeechRecognizer? = null
@@ -136,6 +205,9 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private lateinit var suggestionScroll: HorizontalScrollView
     private lateinit var suggestionContainer: LinearLayout
+
+    private lateinit var quickPanelContainer: LinearLayout
+    private lateinit var quickPhrasesContainer: LinearLayout
 
     private val repeatDeleteRunnable = object : Runnable {
         override fun run() {
@@ -330,7 +402,7 @@ class MyanmarKeyboardService : InputMethodService() {
             val density = resources.displayMetrics.density
             val currentWord = getCurrentTypedWord()
 
-            if (currentWord.isEmpty() || mode != Mode.LETTERS) {
+            if (currentWord.isEmpty() || mode != Mode.LETTERS || isQuickPanelOpen) {
                 suggestionContainer.removeAllViews()
                 suggestionScroll.visibility = View.GONE
                 return
@@ -400,6 +472,155 @@ class MyanmarKeyboardService : InputMethodService() {
         mainHandler.post { updateSuggestions() }
     }
 
+    private fun moveCursor(offset: Int) {
+        val ic = currentInputConnection ?: return
+        try {
+            val before = ic.getTextBeforeCursor(500, 0) ?: ""
+            val newPos = (before.length + offset).coerceAtLeast(0)
+            ic.setSelection(newPos, newPos)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun buildQuickPanel(palette: ThemePalette): LinearLayout {
+        val density = resources.displayMetrics.density
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(palette.keySpecial)
+            setPadding((6 * density).toInt(), (5 * density).toInt(), (6 * density).toInt(), (5 * density).toInt())
+            visibility = if (isQuickPanelOpen) View.VISIBLE else View.GONE
+        }
+
+        // အပေါ်တန်း: Category ခေါင်းစဉ် ၅ ခု + Cursor ဘယ်/ညာ ရွှေ့ခလုတ်များ
+        val topHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val catScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val catRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        QUICK_CATEGORIES.forEachIndexed { index, title ->
+            val isSelected = index == selectedQuickCategory
+            val catBtn = Button(this).apply {
+                text = title
+                textSize = 11.5f
+                isAllCaps = false
+                maxLines = 1
+                setTextColor(if (isSelected) Color.WHITE else palette.keySpecialText)
+                setPadding((8 * density).toInt(), 0, (8 * density).toInt(), 0)
+                applyThickBoldText(this, strokeWidthDp = 0.6f)
+                background = if (isSelected) {
+                    createKeyDrawable(Color.parseColor("#0284C7"), Color.parseColor("#0369A1"), Color.parseColor("#38BDF8"))
+                } else {
+                    createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    (32 * density).toInt()
+                ).apply {
+                    rightMargin = (4 * density).toInt()
+                }
+                setOnClickListener {
+                    vibrate()
+                    selectedQuickCategory = index
+                    refresh()
+                }
+            }
+            catRow.addView(catBtn)
+        }
+        catScroll.addView(catRow)
+        topHeader.addView(catScroll)
+
+        // Cursor ဘယ်ရွှေ့ ခလုတ်
+        val leftCursorBtn = Button(this).apply {
+            text = "◀"
+            textSize = 12f
+            setTextColor(palette.keySpecialText)
+            setPadding(0, 0, 0, 0)
+            applyThickBoldText(this, strokeWidthDp = 0.65f)
+            background = createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
+            layoutParams = LinearLayout.LayoutParams((32 * density).toInt(), (32 * density).toInt()).apply {
+                leftMargin = (4 * density).toInt()
+            }
+            setOnClickListener {
+                vibrate()
+                moveCursor(-1)
+            }
+        }
+        topHeader.addView(leftCursorBtn)
+
+        // Cursor ညာရွှေ့ ခလုတ်
+        val rightCursorBtn = Button(this).apply {
+            text = "▶"
+            textSize = 12f
+            setTextColor(palette.keySpecialText)
+            setPadding(0, 0, 0, 0)
+            applyThickBoldText(this, strokeWidthDp = 0.65f)
+            background = createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
+            layoutParams = LinearLayout.LayoutParams((32 * density).toInt(), (32 * density).toInt()).apply {
+                leftMargin = (3 * density).toInt()
+            }
+            setOnClickListener {
+                vibrate()
+                moveCursor(1)
+            }
+        }
+        topHeader.addView(rightCursorBtn)
+
+        panel.addView(topHeader)
+
+        // အောက်တန်း: ရွေးထားသော အမျိုးအစားအလိုက် အမြန်စာကြောင်းများ
+        val phraseScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setPadding(0, (5 * density).toInt(), 0, 0)
+        }
+
+        quickPhrasesContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val phrases = QUICK_PHRASES_MAP[selectedQuickCategory] ?: emptyList()
+        for (phrase in phrases) {
+            val phraseBtn = Button(this).apply {
+                text = phrase
+                textSize = 13f
+                isAllCaps = false
+                maxLines = 1
+                setTextColor(palette.keyText)
+                setPadding((10 * density).toInt(), 0, (10 * density).toInt(), 0)
+                applyThickBoldText(this, strokeWidthDp = 0.65f)
+                background = createKeyDrawable(palette.keyNormal, palette.keyNormalPressed, palette.strokeColor)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    (36 * density).toInt()
+                ).apply {
+                    rightMargin = (6 * density).toInt()
+                }
+                setOnClickListener {
+                    vibrate()
+                    val ic = currentInputConnection
+                    if (ic != null) {
+                        pendingEVowel = false
+                        ic.commitText(phrase, 1)
+                    }
+                }
+            }
+            quickPhrasesContainer.addView(phraseBtn)
+        }
+
+        phraseScroll.addView(quickPhrasesContainer)
+        panel.addView(phraseScroll)
+        return panel
+    }
+
     private fun buildKeyboard(): View {
         val palette = paletteFor(currentTheme)
         val density = resources.displayMetrics.density
@@ -461,13 +682,11 @@ class MyanmarKeyboardService : InputMethodService() {
         container.addView(clipboardBar)
 
         container.addView(
-            buildRow(
-                topToolbarRow(),
-                palette,
-                customHeightDp = 42,
-                customTextSize = 12f
-            )
+            buildTopToolbarRow(palette)
         )
+
+        quickPanelContainer = buildQuickPanel(palette)
+        container.addView(quickPanelContainer)
 
         suggestionScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -558,6 +777,141 @@ class MyanmarKeyboardService : InputMethodService() {
         return container
     }
 
+    private fun buildTopToolbarRow(palette: ThemePalette): LinearLayout {
+        val density = resources.displayMetrics.density
+        val rowPaddingPx = (4 * density).toInt()
+        val keyHeightPx = (42 * density).toInt()
+        val marginPx = (2 * density).toInt()
+        val horizontalPad = (1 * density).toInt()
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(rowPaddingPx, rowPaddingPx, rowPaddingPx, 0)
+        }
+
+        val isThaiVoice = voiceLanguage.startsWith("th", ignoreCase = true)
+        val isEngVoice = voiceLanguage.startsWith("en", ignoreCase = true)
+
+        if (isListening) {
+            val stopText = when {
+                isThaiVoice -> "⏹ หยุด"
+                isEngVoice -> "⏹ Stop"
+                else -> "⏹ ရပ်မည်"
+            }
+            val sendText = when {
+                isThaiVoice -> "➤ ส่ง"
+                isEngVoice -> "➤ Send"
+                else -> "➤ ပို့မည်"
+            }
+            return buildRow(
+                listOf(
+                    KeyModel(stopText, action = KeyAction.VOICE, flexWeight = 1.5f),
+                    KeyModel(sendText, action = KeyAction.SEND, flexWeight = 1.5f)
+                ),
+                palette,
+                customHeightDp = 42,
+                customTextSize = 12f
+            )
+        }
+
+        val kbLabel = when {
+            isThaiVoice -> "🌐 แป้น"
+            isEngVoice -> "🌐 KB"
+            else -> "🌐 ကီးဘုတ်"
+        }
+
+        val voiceLabel = when {
+            isThaiVoice -> "🎙️ ไทย"
+            isEngVoice -> "🎙️ Eng"
+            else -> "🎙️ မြန်မာ"
+        }
+
+        val translateLabel = when {
+            isThaiVoice -> when (translateTarget) {
+                "my" -> "🌍 แปลพม่า"
+                "en" -> "🌍 แปล Eng"
+                else -> "🌍 แปลไทย"
+            }
+            isEngVoice -> when (translateTarget) {
+                "th" -> "🌍 To Thai"
+                "my" -> "🌍 To MM"
+                else -> "🌍 To EN"
+            }
+            else -> when (translateTarget) {
+                "th" -> "🌍 ထိုင်းပြန်"
+                "en" -> "🌍 Engပြန်"
+                else -> "🌍 မြန်မာပြန်"
+            }
+        }
+
+        val quickLabel = if (isQuickPanelOpen) "⚡ ပိတ်" else "⚡ အမြန်စာ"
+        val emojiLabel = "😊"
+
+        val items = listOf(
+            Triple(kbLabel, 1.05f) {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showInputMethodPicker()
+            },
+            Triple(voiceLabel, 1.15f) {
+                toggleVoiceListening()
+            },
+            Triple(translateLabel, 1.15f) {
+                performTranslate()
+            },
+            Triple(quickLabel, 1.15f) {
+                isQuickPanelOpen = !isQuickPanelOpen
+                refresh()
+            },
+            Triple(emojiLabel, 0.75f) {
+                pendingEVowel = false
+                mode = if (mode == Mode.EMOJI) Mode.LETTERS else Mode.EMOJI
+                refresh()
+            }
+        )
+
+        items.forEachIndexed { idx, (label, weight, action) ->
+            val isQuickBtn = idx == 3
+            val btn = Button(this).apply {
+                text = label
+                textSize = 11.5f
+                isAllCaps = false
+                maxLines = 1
+                ellipsize = null
+                setPadding(horizontalPad, 0, horizontalPad, 0)
+                applyThickBoldText(this, strokeWidthDp = 0.65f)
+                background = if (isQuickBtn && isQuickPanelOpen) {
+                    createKeyDrawable(Color.parseColor("#0284C7"), Color.parseColor("#0369A1"), Color.parseColor("#38BDF8"))
+                } else {
+                    createKeyDrawable(palette.keySpecial, palette.keySpecialPressed, palette.strokeColor)
+                }
+                setTextColor(if (isQuickBtn && isQuickPanelOpen) Color.WHITE else palette.keySpecialText)
+                layoutParams = LinearLayout.LayoutParams(0, keyHeightPx, weight).apply {
+                    setMargins(marginPx, marginPx, marginPx, marginPx)
+                }
+                setOnClickListener {
+                    vibrate()
+                    action()
+                }
+                if (idx == 1) {
+                    setOnLongClickListener {
+                        vibrate()
+                        cycleVoiceLanguage()
+                        true
+                    }
+                } else if (idx == 2) {
+                    setOnLongClickListener {
+                        vibrate()
+                        cycleTranslateTarget()
+                        true
+                    }
+                }
+            }
+            row.addView(btn)
+        }
+
+        return row
+    }
+
     private fun translateClipboard() {
         if (lastClipboardContent.isBlank()) return
         Toast.makeText(this, "ဘာသာပြန်နေပါသည်...", Toast.LENGTH_SHORT).show()
@@ -607,70 +961,6 @@ class MyanmarKeyboardService : InputMethodService() {
             ic.commitText(lastClipboardContent, 1)
             mainHandler.post { updateSuggestions() }
         }
-    }
-
-    private fun topToolbarRow(): List<KeyModel> {
-        val isThaiVoice = voiceLanguage.startsWith("th", ignoreCase = true)
-        val isEngVoice = voiceLanguage.startsWith("en", ignoreCase = true)
-
-        if (isListening) {
-            val stopText = when {
-                isThaiVoice -> "⏹ หยุด"
-                isEngVoice -> "⏹ Stop"
-                else -> "⏹ ရပ်မည်"
-            }
-            val sendText = when {
-                isThaiVoice -> "➤ ส่ง"
-                isEngVoice -> "➤ Send"
-                else -> "➤ ပို့မည်"
-            }
-            return listOf(
-                KeyModel(stopText, action = KeyAction.VOICE, flexWeight = 1.5f),
-                KeyModel(sendText, action = KeyAction.SEND, flexWeight = 1.5f)
-            )
-        }
-
-        val kbLabel = when {
-            isThaiVoice -> "🌐 แป้น"
-            isEngVoice -> "🌐 KB"
-            else -> "🌐 ကီးဘုတ်"
-        }
-
-        val voiceLabel = when {
-            isThaiVoice -> "🎙️ 🇹🇭 ไทย"
-            isEngVoice -> "🎙️ 🇺🇸 Eng"
-            else -> "🎙️ 🇲🇲 မြန်မာ"
-        }
-
-        val translateLabel = when {
-            isThaiVoice -> when (translateTarget) {
-                "my" -> "🌍 แปลพม่า"
-                "en" -> "🌍 แปล Eng"
-                else -> "🌍 แปลไทย"
-            }
-            isEngVoice -> when (translateTarget) {
-                "th" -> "🌍 To Thai"
-                "my" -> "🌍 To MM"
-                else -> "🌍 To EN"
-            }
-            else -> when (translateTarget) {
-                "th" -> "🌍 ထိုင်းပြန်"
-                "en" -> "🌍 Engပြန်"
-                else -> "🌍 မြန်မာပြန်"
-            }
-        }
-
-        val emojiLabel = when {
-            isThaiVoice -> "😊 อิโมจิ"
-            else -> "😊 Emoji"
-        }
-
-        return listOf(
-            KeyModel(kbLabel, action = KeyAction.SWITCH_KEYBOARD, flexWeight = 1.1f),
-            KeyModel(voiceLabel, action = KeyAction.VOICE, flexWeight = 1.25f),
-            KeyModel(translateLabel, action = KeyAction.TRANSLATE, flexWeight = 1.25f),
-            KeyModel(emojiLabel, action = KeyAction.SWITCH_TO_EMOJI, flexWeight = 1.1f)
-        )
     }
 
     private fun shiftRow(row: List<KeyModel>): List<KeyModel> {
