@@ -751,7 +751,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.keyboardBg)
-            val bottomPad = (5 * density).toInt()
+            val bottomPad = (8 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
 
@@ -1121,7 +1121,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun shiftRow(row: List<KeyModel>): List<KeyModel> {
         val shiftLabel = if (isShift) "⬆" else "⇧"
-        val shiftKey = KeyModel(shiftLabel, action = KeyAction.SHIFT, flexWeight = 1.6f)
+        val shiftKey = KeyModel(shiftLabel, action = KeyAction.SHIFT, flexWeight = 1.75f)
         val backspaceKey = KeyModel("⌫", action = KeyAction.BACKSPACE, flexWeight = 1.6f)
         return listOf(shiftKey) + row + listOf(backspaceKey)
     }
@@ -1191,7 +1191,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        customHeightDp: Int = 40,
+        customHeightDp: Int = 41,
         customTextSize: Float? = null,
         trackLetters: Boolean = false
     ): LinearLayout {
@@ -1402,7 +1402,11 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SHIFT -> {
                 isShift = !isShift
-                updateShiftVisualFast()
+                if (currentLang == InputLang.ENGLISH && mode == Mode.LETTERS) {
+                    updateShiftVisualFast()
+                } else {
+                    refresh()
+                }
             }
 
             KeyAction.SPACE -> {
@@ -1490,7 +1494,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
                 if (isShift && !isEng) {
                     isShift = false
-                    updateShiftVisualFast()
+                    refresh()
                 } else {
                     mainHandler.post { updateSuggestions() }
                 }
