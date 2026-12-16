@@ -97,7 +97,7 @@ class MyanmarKeyboardService : InputMethodService() {
             "I miss you", "I love you", "I am home", "Finished work", "Urgent matter"
         )
 
-        private val QUICK_CATEGORIES = listOf(
+        private val QUICK_CATEGORIES_MY = listOf(
             "👨‍👩‍👧‍👦 မိသားစု",
             "❤️ ချစ်သူ",
             "💑 အိမ်ထောင်ဖက်",
@@ -105,7 +105,15 @@ class MyanmarKeyboardService : InputMethodService() {
             "🚨 အရေးကြီး"
         )
 
-        private val QUICK_PHRASES_MAP = mapOf(
+        private val QUICK_CATEGORIES_TH = listOf(
+            "👨‍👩‍👧‍👦 ครอบครัว",
+            "❤️ แฟน",
+            "💑 คู่ชีวิต",
+            "🤝 เพื่อน",
+            "🚨 ด่วนมาก"
+        )
+
+        private val QUICK_PHRASES_MY = mapOf(
             0 to listOf(
                 "နေကောင်းကြလား အမေနဲ့အဖေ",
                 "ထမင်းစားပြီးကြပြီလား",
@@ -155,6 +163,49 @@ class MyanmarKeyboardService : InputMethodService() {
                 "🚨 စက်/အလုပ်ပိုင်း အဆင်ပြေသွားပါပြီ",
                 "🚨 ขอโทษครับ มาสายนิดหน่อย (ခဏနောက်ကျပါမယ်)",
                 "🚨 มีธุระด่วนครับ (အရေးကြီးကိစ္စရှိပါတယ်)"
+            )
+        )
+
+        private val QUICK_PHRASES_TH = mapOf(
+            0 to listOf(
+                "สบายดีไหมครับ/ค่ะ",
+                "กินข้าวหรือยังครับ/ค่ะ",
+                "ถึงบ้านแล้วครับ/ค่ะ",
+                "ดูแลสุขภาพด้วยนะครับ/คะ",
+                "คิดถึงนะครับ/คะ",
+                "ว่างแล้วจะโทรกลับนะ"
+            ),
+            1 to listOf(
+                "คิดถึงมากเลยนะ ❤️",
+                "รักนะ เป็นห่วงเสมอ",
+                "กินข้าวหรือยัง กินอะไร",
+                "เหนื่อยไหม ดูแลตัวเองด้วยนะ",
+                "กำลังจะนอนแล้วนะ ฝันดีครับ/ค่ะ ❤️",
+                "พรุ่งนี้เจอกันนะ"
+            ),
+            2 to listOf(
+                "เลิกงานแล้ว กำลังกลับบ้านนะ",
+                "วันนี้ทำกับข้าวอะไรกิน",
+                "ลูกๆ สบายดีไหม",
+                "ขากลับให้ซื้ออะไรไหม",
+                "วันนี้ทำโอที (OT) นิดหน่อยนะ",
+                "ถึงบ้านแล้วโทรบอกด้วยนะ"
+            ),
+            3 to listOf(
+                "อยู่ไหนแล้วเพื่อน",
+                "ไปกินข้าวกัน มาเร็ว",
+                "จะเลิกงานหรือยัง กลับด้วยกันไหม",
+                "รอแป๊บนึง กำลังออกไป",
+                "วันนี้ยุ่งไหม",
+                "ขอบคุณมากนะเพื่อน"
+            ),
+            4 to listOf(
+                "🚨 กำลังรีบไปครับ/ค่ะ",
+                "🚨 รถติด ขอโทษที่มาสายครับ/ค่ะ",
+                "🚨 มีธุระด่วน ขออนุญาตแป๊บนึงครับ/คะ",
+                "🚨 รบกวนโทรกลับด่วนหน่อยครับ/คะ",
+                "🚨 เดี๋ยวนี้เลยครับ/ค่ะ",
+                "🚨 เรียบร้อยแล้วครับ/ค่ะ"
             )
         )
 
@@ -491,7 +542,10 @@ class MyanmarKeyboardService : InputMethodService() {
             visibility = if (isQuickPanelOpen) View.VISIBLE else View.GONE
         }
 
-        // အပေါ်တန်း: Category ခေါင်းစဉ် ၅ ခု + Cursor ဘယ်/ညာ ရွှေ့ခလုတ်များ
+        val isThaiMode = currentLang == InputLang.THAI
+        val categories = if (isThaiMode) QUICK_CATEGORIES_TH else QUICK_CATEGORIES_MY
+        val phrasesMap = if (isThaiMode) QUICK_PHRASES_TH else QUICK_PHRASES_MY
+
         val topHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -506,7 +560,7 @@ class MyanmarKeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
         }
 
-        QUICK_CATEGORIES.forEachIndexed { index, title ->
+        categories.forEachIndexed { index, title ->
             val isSelected = index == selectedQuickCategory
             val catBtn = Button(this).apply {
                 text = title
@@ -538,7 +592,6 @@ class MyanmarKeyboardService : InputMethodService() {
         catScroll.addView(catRow)
         topHeader.addView(catScroll)
 
-        // Cursor ဘယ်ရွှေ့ ခလုတ်
         val leftCursorBtn = Button(this).apply {
             text = "◀"
             textSize = 12f
@@ -556,7 +609,6 @@ class MyanmarKeyboardService : InputMethodService() {
         }
         topHeader.addView(leftCursorBtn)
 
-        // Cursor ညာရွှေ့ ခလုတ်
         val rightCursorBtn = Button(this).apply {
             text = "▶"
             textSize = 12f
@@ -576,7 +628,6 @@ class MyanmarKeyboardService : InputMethodService() {
 
         panel.addView(topHeader)
 
-        // အောက်တန်း: ရွေးထားသော အမျိုးအစားအလိုက် အမြန်စာကြောင်းများ
         val phraseScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             setPadding(0, (5 * density).toInt(), 0, 0)
@@ -587,7 +638,7 @@ class MyanmarKeyboardService : InputMethodService() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val phrases = QUICK_PHRASES_MAP[selectedQuickCategory] ?: emptyList()
+        val phrases = phrasesMap[selectedQuickCategory] ?: emptyList()
         for (phrase in phrases) {
             val phraseBtn = Button(this).apply {
                 text = phrase
@@ -844,7 +895,11 @@ class MyanmarKeyboardService : InputMethodService() {
             }
         }
 
-        val quickLabel = if (isQuickPanelOpen) "⚡ ပိတ်" else "⚡ အမြန်စာ"
+        val quickLabel = if (isQuickPanelOpen) {
+            if (isThaiVoice) "⚡ ปิด" else "⚡ ပိတ်"
+        } else {
+            if (isThaiVoice) "⚡ ข้อความด่วน" else "⚡ အမြန်စာ"
+        }
         val emojiLabel = "😊"
 
         val items = listOf(
@@ -1307,46 +1362,49 @@ class MyanmarKeyboardService : InputMethodService() {
             else -> "th"
         }
         val label = when (translateTarget) {
-            "th" -> "ထိုင်းဘာသာ"
-            "en" -> "အင်္ဂလိပ်ဘာသာ"
-            else -> "မြန်မာဘာသာ"
+            "th" -> "ထိုင်းဘာသာ (Thai)"
+            "en" -> "အင်္ဂလိပ်ဘာသာ (English)"
+            else -> "မြန်မာဘာသာ (Myanmar)"
         }
-        Toast.makeText(this, "ဘာသာပြန်ရည်မှန်းချက်: $label", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "ဘာသာပြန်ပစ်မှတ်: $label", Toast.LENGTH_SHORT).show()
         refresh()
     }
 
     private fun performTranslate() {
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(2000, 0)?.toString() ?: ""
-        val after = ic.getTextAfterCursor(2000, 0)?.toString() ?: ""
-        val fullText = (before + after).trim()
+        val textToTranslate = before.trim()
 
-        if (fullText.isBlank()) {
-            Toast.makeText(this, "ဘာသာပြန်ဖို့ စာသားရိုက်ထည့်ပါဦး", Toast.LENGTH_SHORT).show()
+        if (textToTranslate.isBlank()) {
+            Toast.makeText(this, "ဘာသာပြန်ဖို့ စာအရင်ရိုက်ပါဦး", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val resolvedTarget = detectSmartTargetLang(fullText, translateTarget)
-        Toast.makeText(this, "ဘာသာပြန်နေသည်...", Toast.LENGTH_SHORT).show()
+        val resolvedTarget = detectSmartTargetLang(textToTranslate, translateTarget)
+        val targetName = when (resolvedTarget) {
+            "th" -> "ထိုင်း"
+            "my" -> "မြန်မာ"
+            else -> "English"
+        }
+        Toast.makeText(this, "$targetName ဘာသာသို့ ပြန်နေသည်...", Toast.LENGTH_SHORT).show()
 
         val beforeLen = before.length
-        val afterLen = after.length
 
         backgroundExecutor.execute {
-            val translated = translateText(fullText, resolvedTarget)
+            val translated = translateText(textToTranslate, resolvedTarget)
             mainHandler.post {
                 val liveIc = currentInputConnection ?: return@post
                 if (!translated.isNullOrBlank()) {
                     liveIc.beginBatchEdit()
                     liveIc.finishComposingText()
-                    liveIc.deleteSurroundingText(beforeLen, afterLen)
+                    liveIc.deleteSurroundingText(beforeLen, 0)
                     liveIc.commitText(translated, 1)
                     liveIc.endBatchEdit()
                     updateSuggestions()
                 } else {
                     Toast.makeText(
                         this,
-                        "ဘာသာပြန်မရပါ၊ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပါ",
+                        "ဘာသာပြန်မရပါ။ အင်တာနက် သို့မဟုတ် ဘာသာစကားကို ထပ်စမ်းပါ။",
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -1359,8 +1417,8 @@ class MyanmarKeyboardService : InputMethodService() {
         val hasThai = text.any { it in '\u0E00'..'\u0E7F' }
 
         return when {
-            hasMyanmar && configuredTarget == "my" -> "th"
-            hasThai && configuredTarget == "th" -> "my"
+            hasMyanmar -> "th"
+            hasThai -> "my"
             else -> configuredTarget
         }
     }
@@ -1383,8 +1441,8 @@ class MyanmarKeyboardService : InputMethodService() {
                 val url = URL(urlStr)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 6000
-                    readTimeout = 6000
+                    connectTimeout = 7000
+                    readTimeout = 7000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                 }
 
@@ -1411,8 +1469,8 @@ class MyanmarKeyboardService : InputMethodService() {
                 val url = URL(fallbackUrl)
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
-                    connectTimeout = 6000
-                    readTimeout = 6000
+                    connectTimeout = 7000
+                    readTimeout = 7000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
