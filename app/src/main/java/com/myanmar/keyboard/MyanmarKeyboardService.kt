@@ -280,6 +280,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private lateinit var clipboardBar: LinearLayout
     private lateinit var clipboardText: TextView
     private var lastClipboardContent = ""
+    private var latestTranslatedClipboard = ""
 
     private lateinit var suggestionScroll: HorizontalScrollView
     private lateinit var suggestionContainer: LinearLayout
@@ -385,8 +386,24 @@ class MyanmarKeyboardService : InputMethodService() {
                     val text = item?.text?.toString() ?: ""
                     if (text.isNotBlank() && text != lastClipboardContent) {
                         lastClipboardContent = text
+                        latestTranslatedClipboard = ""
+                        val autoTarget = detectSmartTargetLang(text, translateTarget)
+                        val translated = translateText(text, autoTarget)
                         mainHandler.post {
-                            showClipboardBar(text)
+                            if (!translated.isNullOrBlank()) {
+                                latestTranslatedClipboard = translated
+                                showClipboardBar("🌐 $translated")
+                            } else {
+                                showClipboardBar("📋 $text")
+                            }
+                        }
+                    } else if (text.isNotBlank() && ::clipboardBar.isInitialized && clipboardBar.visibility != View.VISIBLE) {
+                        mainHandler.post {
+                            if (latestTranslatedClipboard.isNotBlank()) {
+                                showClipboardBar("🌐 $latestTranslatedClipboard")
+                            } else {
+                                showClipboardBar("📋 $text")
+                            }
                         }
                     }
                 }
@@ -397,8 +414,8 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun showClipboardBar(text: String) {
         if (!::clipboardBar.isInitialized) return
-        val trimmed = if (text.length > 50) text.take(47) + "..." else text
-        clipboardText.text = "📋: $trimmed"
+        val trimmed = if (text.length > 60) text.take(57) + "..." else text
+        clipboardText.text = trimmed
         clipboardBar.visibility = View.VISIBLE
     }
 
@@ -751,7 +768,7 @@ class MyanmarKeyboardService : InputMethodService() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(palette.keyboardBg)
-            val bottomPad = (8 * density).toInt()
+            val bottomPad = (5 * density).toInt()
             setPadding(0, 0, 0, bottomPad)
         }
 
@@ -771,6 +788,10 @@ class MyanmarKeyboardService : InputMethodService() {
             applyThickBoldText(this, strokeWidthDp = 0.7f)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 rightMargin = (5 * density).toInt()
+            }
+            setOnClickListener {
+                vibrate()
+                pasteClipboard()
             }
         }
         clipboardBar.addView(clipboardText)
@@ -1072,10 +1093,12 @@ class MyanmarKeyboardService : InputMethodService() {
         if (lastClipboardContent.isBlank()) return
         Toast.makeText(this, "ဘာသာပြန်နေပါသည်...", Toast.LENGTH_SHORT).show()
         backgroundExecutor.execute {
-            val translated = translateText(lastClipboardContent, translateTarget)
+            val target = detectSmartTargetLang(lastClipboardContent, translateTarget)
+            val translated = translateText(lastClipboardContent, target)
             mainHandler.post {
                 if (!translated.isNullOrBlank()) {
-                    clipboardText.text = "📖: $translated"
+                    latestTranslatedClipboard = translated
+                    showClipboardBar("🌐 $translated")
                 } else {
                     Toast.makeText(this, "ဘာသာပြန်မရပါ", Toast.LENGTH_SHORT).show()
                 }
@@ -1084,13 +1107,13 @@ class MyanmarKeyboardService : InputMethodService() {
     }
 
     private fun speakClipboard() {
-        if (lastClipboardContent.isBlank()) return
+        val textToSpeak = if (latestTranslatedClipboard.isNotBlank()) latestTranslatedClipboard else lastClipboardContent
+        if (textToSpeak.isBlank()) return
         if (!isTtsReady || textToSpeech == null) {
             Toast.makeText(this, "အသံစနစ် မအားသေးပါ", Toast.LENGTH_SHORT).show()
             return
         }
         backgroundExecutor.execute {
-            val textToSpeak = lastClipboardContent
             val isThai = textToSpeak.any { it in '\u0E00'..'\u0E7F' }
             val isMy = textToSpeak.any { it in '\u1000'..'\u109F' }
 
@@ -1113,15 +1136,16 @@ class MyanmarKeyboardService : InputMethodService() {
 
     private fun pasteClipboard() {
         val ic = currentInputConnection ?: return
-        if (lastClipboardContent.isNotEmpty()) {
-            ic.commitText(lastClipboardContent, 1)
+        val textToPaste = if (latestTranslatedClipboard.isNotBlank()) latestTranslatedClipboard else lastClipboardContent
+        if (textToPaste.isNotEmpty()) {
+            ic.commitText(textToPaste, 1)
             mainHandler.post { updateSuggestions() }
         }
     }
 
     private fun shiftRow(row: List<KeyModel>): List<KeyModel> {
         val shiftLabel = if (isShift) "⬆" else "⇧"
-        val shiftKey = KeyModel(shiftLabel, action = KeyAction.SHIFT, flexWeight = 1.75f)
+        val shiftKey = KeyModel(shiftLabel, action = KeyAction.SHIFT, flexWeight = 1.6f)
         val backspaceKey = KeyModel("⌫", action = KeyAction.BACKSPACE, flexWeight = 1.6f)
         return listOf(shiftKey) + row + listOf(backspaceKey)
     }
@@ -1191,7 +1215,7 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun buildRow(
         keys: List<KeyModel>,
         palette: ThemePalette,
-        customHeightDp: Int = 41,
+        customHeightDp: Int = 40,
         customTextSize: Float? = null,
         trackLetters: Boolean = false
     ): LinearLayout {
@@ -1402,11 +1426,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
             KeyAction.SHIFT -> {
                 isShift = !isShift
-                if (currentLang == InputLang.ENGLISH && mode == Mode.LETTERS) {
-                    updateShiftVisualFast()
-                } else {
-                    refresh()
-                }
+                updateShiftVisualFast()
             }
 
             KeyAction.SPACE -> {
@@ -1494,7 +1514,7 @@ class MyanmarKeyboardService : InputMethodService() {
 
                 if (isShift && !isEng) {
                     isShift = false
-                    refresh()
+                    updateShiftVisualFast()
                 } else {
                     mainHandler.post { updateSuggestions() }
                 }
