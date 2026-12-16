@@ -160,7 +160,8 @@ class MyanmarKeyboardService : InputMethodService() {
                         isTtsReady = true
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -171,7 +172,8 @@ class MyanmarKeyboardService : InputMethodService() {
     private fun refresh() {
         try {
             setInputView(buildKeyboard())
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        }
     }
 
     private fun applyInputLanguage(lang: InputLang) {
@@ -223,7 +225,8 @@ class MyanmarKeyboardService : InputMethodService() {
                         }
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -378,7 +381,8 @@ class MyanmarKeyboardService : InputMethodService() {
         } catch (_: Exception) {
             try {
                 suggestionScroll.visibility = View.GONE
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -591,7 +595,8 @@ class MyanmarKeyboardService : InputMethodService() {
                     textToSpeech?.language = loc
                     textToSpeech?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "clipboard_tts")
                     Toast.makeText(this, "ဖတ်ပြနေပါသည်... 🔊", Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {}
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -1112,4 +1117,245 @@ class MyanmarKeyboardService : InputMethodService() {
         if (sourceLang != targetLang) {
             var conn: HttpURLConnection? = null
             try {
-                val fallbackUrl = "
+                val fallbackUrl = "https://api.mymemory.translated.net/get?q=$encoded&langpair=$sourceLang|$targetLang"
+                val url = URL(fallbackUrl)
+                conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                }
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(body)
+                val translated = json.optJSONObject("responseData")?.optString("translatedText", "")?.trim()
+                if (!translated.isNullOrBlank() && !translated.equals("INVALID LANGUAGE PAIR", ignoreCase = true)) {
+                    return translated
+                }
+            } catch (_: Exception) {
+            } finally {
+                conn?.disconnect()
+            }
+        }
+
+        return null
+    }
+
+    private fun parseTranslateResponse(responseText: String): String? {
+        return try {
+            val root = JSONArray(responseText)
+            val sentences = root.getJSONArray(0)
+            val sb = StringBuilder()
+            for (i in 0 until sentences.length()) {
+                val part = sentences.optJSONArray(i) ?: continue
+                val piece = part.optString(0, "")
+                if (piece != "null") {
+                    sb.append(piece)
+                }
+            }
+            sb.toString().trim().ifBlank { null }
+        } catch (_: Exception) {
+            try {
+                val root = JSONArray(responseText)
+                val first = root.optString(0, "").trim()
+                first.ifBlank { null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun cycleVoiceLanguage() {
+        voiceLanguage = when (voiceLanguage) {
+            "my-MM" -> "en-US"
+            "en-US" -> "th-TH"
+            else -> "my-MM"
+        }
+        val label = when (voiceLanguage) {
+            "my-MM" -> "🎙️ 🇲🇲 မြန်မာအသံ"
+            "en-US" -> "🎙️ 🇺🇸 အင်္ဂလိပ်အသံ"
+            else -> "🎙️ 🇹🇭 ไทย"
+        }
+        Toast.makeText(this, label, Toast.LENGTH_SHORT).show()
+        refresh()
+        if (isListening) {
+            stopVoiceListening()
+            startVoiceListening()
+        }
+    }
+
+    private fun toggleVoiceListening() {
+        if (isListening) {
+            stopVoiceListening()
+        } else {
+            startVoiceListening()
+        }
+    }
+
+    private fun startVoiceListening() {
+        val micGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!micGranted) {
+            Toast.makeText(
+                this,
+                "မိုက်ခရိုဖုန်းခွင့်ပြုချက် လိုအပ်ပါသည်။ Settings app ထဲတွင် ENABLE VOICE TYPING ကို နှိပ်ပေးပါ။",
+                Toast.LENGTH_LONG
+            ).show()
+            try {
+                val intent = Intent(this, SettingsActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(intent)
+            } catch (_: Exception) {
+            }
+            return
+        }
+
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            Toast.makeText(this, "ဒီဖုန်းမှာ Google Speech / အသံဖမ်းစနစ် မရှိပါ", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        isListening = true
+        hasCommittedVoiceResult = false
+        refresh()
+        Toast.makeText(this, "စကားပြောပါ... 🎙️", Toast.LENGTH_SHORT).show()
+        launchRecognition()
+    }
+
+    private fun stopVoiceListening() {
+        isListening = false
+        mainHandler.removeCallbacksAndMessages(null)
+        try {
+            currentInputConnection?.finishComposingText()
+        } catch (_: Exception) {
+        }
+        try {
+            speechRecognizer?.stopListening()
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        speechRecognizer = null
+        refresh()
+    }
+
+    private fun launchRecognition() {
+        if (!isListening) return
+        try {
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        hasCommittedVoiceResult = false
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceLanguage)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, voiceLanguage)
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+            }
+        }
+
+        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+
+            override fun onError(error: Int) {
+                if (!isListening) return
+                when (error) {
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                        Toast.makeText(
+                            this@MyanmarKeyboardService,
+                            "မိုက်ခရိုဖုန်း ခွင့်ပြုချက် (Microphone permission) ပေးပါ",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        stopVoiceListening()
+                    }
+
+                    SpeechRecognizer.ERROR_NO_MATCH,
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
+                        mainHandler.postDelayed({
+                            if (isListening) launchRecognition()
+                        }, 300)
+                    }
+
+                    else -> {
+                        mainHandler.postDelayed({
+                            if (isListening) launchRecognition()
+                        }, 1000)
+                    }
+                }
+            }
+
+            override fun onResults(results: Bundle?) {
+                val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val text = matches?.firstOrNull()?.trim()
+                val ic = currentInputConnection
+                if (!text.isNullOrBlank() && ic != null) {
+                    ic.finishComposingText()
+                    ic.commitText("$text ", 1)
+                    hasCommittedVoiceResult = true
+                    mainHandler.post { updateSuggestions() }
+                }
+                if (isListening) {
+                    mainHandler.postDelayed({
+                        if (isListening) launchRecognition()
+                    }, 300)
+                }
+            }
+
+            override fun onPartialResults(partialResults: Bundle?) {
+                if (!isListening || hasCommittedVoiceResult) return
+                val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                val text = matches?.firstOrNull()?.trim()
+                if (!text.isNullOrBlank()) {
+                    currentInputConnection?.setComposingText(text, 1)
+                }
+            }
+
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+
+        try {
+            speechRecognizer?.startListening(intent)
+        } catch (_: Exception) {
+            stopVoiceListening()
+        }
+    }
+
+    override fun onFinishInput() {
+        super.onFinishInput()
+        isDeletingHeld = false
+        mainHandler.removeCallbacks(repeatDeleteRunnable)
+        if (isListening) {
+            stopVoiceListening()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isDeletingHeld = false
+        mainHandler.removeCallbacksAndMessages(null)
+        try {
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        try {
+            textToSpeech?.stop()
+            textToSpeech?.shutdown()
+        } catch (_: Exception) {
+        }
+        backgroundExecutor.shutdown()
+        instance = null
+    }
+}
